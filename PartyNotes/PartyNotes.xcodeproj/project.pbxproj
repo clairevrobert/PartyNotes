@@ -6,6 +6,14 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		066F7A2730BCE618007894EA /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = 066F7A2630BCE618007894EA /* FirebaseAuth */; };
+		066F7A2930BCE618007894EA /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = 066F7A2830BCE618007894EA /* FirebaseCore */; };
+		066F7A2B30BCE618007894EA /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = 066F7A2A30BCE618007894EA /* FirebaseFirestore */; };
+		066F7A2D30BCE618007894EA /* FirebaseFunctions in Frameworks */ = {isa = PBXBuildFile; productRef = 066F7A2C30BCE618007894EA /* FirebaseFunctions */; };
+		066F7A2F30BCE618007894EA /* FirebaseStorage in Frameworks */ = {isa = PBXBuildFile; productRef = 066F7A2E30BCE618007894EA /* FirebaseStorage */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXContainerItemProxy section */
 		066F7A0730BCDEB2007894EA /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -52,6 +60,11 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				066F7A2930BCE618007894EA /* FirebaseCore in Frameworks */,
+				066F7A2730BCE618007894EA /* FirebaseAuth in Frameworks */,
+				066F7A2B30BCE618007894EA /* FirebaseFirestore in Frameworks */,
+				066F7A2F30BCE618007894EA /* FirebaseStorage in Frameworks */,
+				066F7A2D30BCE618007894EA /* FirebaseFunctions in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -112,6 +125,11 @@
 			);
 			name = PartyNotes;
 			packageProductDependencies = (
+				066F7A2630BCE618007894EA /* FirebaseAuth */,
+				066F7A2830BCE618007894EA /* FirebaseCore */,
+				066F7A2A30BCE618007894EA /* FirebaseFirestore */,
+				066F7A2C30BCE618007894EA /* FirebaseFunctions */,
+				066F7A2E30BCE618007894EA /* FirebaseStorage */,
 			);
 			productName = PartyNotes;
 			productReference = 066F79F930BCDEB0007894EA /* PartyNotes.app */;
@@ -195,6 +213,9 @@
 			);
 			mainGroup = 066F79F030BCDEB0007894EA;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				066F7A2530BCE618007894EA /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 066F79FA30BCDEB0007894EA /* Products */;
 			projectDirPath = "";
@@ -578,6 +599,45 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		066F7A2530BCE618007894EA /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/firebase/firebase-ios-sdk";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 13.2.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		066F7A2630BCE618007894EA /* FirebaseAuth */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 066F7A2530BCE618007894EA /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseAuth;
+		};
+		066F7A2830BCE618007894EA /* FirebaseCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 066F7A2530BCE618007894EA /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseCore;
+		};
+		066F7A2A30BCE618007894EA /* FirebaseFirestore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 066F7A2530BCE618007894EA /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseFirestore;
+		};
+		066F7A2C30BCE618007894EA /* FirebaseFunctions */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 066F7A2530BCE618007894EA /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseFunctions;
+		};
+		066F7A2E30BCE618007894EA /* FirebaseStorage */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 066F7A2530BCE618007894EA /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseStorage;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 066F79F130BCDEB0007894EA /* Project object */;
 }
