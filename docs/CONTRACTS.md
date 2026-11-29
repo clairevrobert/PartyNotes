@@ -1,0 +1,360 @@
+# PartyNotes: Contracts
+
+Status: FINAL (confirmed by Claire, Nov 29, 2026). This file is binding for the core
+tier. Do not change it without Claire's approval, and record any change in
+docs/DECISIONS.md.
+
+Three contracts: (1) the BAC engine API, (2) the Gemini response shape and replay
+format, (3) the Firestore data model with who can read or write what. Sign-in is in
+section 5.
+
+---
+
+## 0. Conventions
+
+- Time: UTC. Firestore `Timestamp` in the database, Swift `Date` in code.
+- Alcohol: grams. Volume: mL. ABV is stored as a percent number (`5.0` means 5%).
+- BAC is stored and passed as percent points: `0.071` means 0.071%.
+- Weight is entered and stored in pounds (`weightLbs`). BACKit converts to grams
+  (1 lb = 453.592 g), so 180 lb = 81,647 g, matching the proposal's examples.
+- **No weight limits.** The app is body inclusive: any positive number is accepted. The
+  only rejected values are non-numbers, zero, and negatives, because the formula divides
+  by weight.
+- Sex values: `"male"` or `"female"` only (the formula has only these two).
+- Fixed constants: ethanol 0.789 g/mL, elimination 0.015 BAC points per hour for
+  everyone, standard drink 14 g, r = 0.68 male and 0.55 female.
+
+---
+
+## 1. BACKit API (Swift package, no UI, no Firebase, no network)
+
+```swift
+public enum Sex { case male, female }
+
+public struct DrinkEvent {
+    public let time: Date
+    public let grams: Double        // grams of pure alcohol
+}
+
+public enum BACLabel: String, CaseIterable {
+    case sober, buzzed, tipsy, drunk, veryDrunk, blackoutRisk, dangerous
+}
+
+public struct BACEstimate {
+    public let bac: Double            // percent points, never below 0
+    public let label: BACLabel
+    public let hoursUntilZero: Double // 0 if bac is 0
+}
+
+public enum BACError: Error { case invalidWeight }   // weight <= 0 or not finite
+
+public protocol Clock { var now: Date { get } }   // injected so tests control time
+
+public enum BACKit {
+    public static let standardDrinkGrams = 14.0
+
+    /// mL x (abvPercent / 100) x 0.789
+    public static func grams(sizeMl: Double, abvPercent: Double) -> Double
+
+    /// Full estimate from a person and their drinks, as of `now`.
+    public static func estimate(weightLbs: Double, sex: Sex,
+                                drinks: [DrinkEvent], now: Date) throws -> BACEstimate
+
+    /// Weight-independent decay of a stored value, used by viewers who cannot
+    /// know the owner's weight. Never below 0.
+    public static func decayed(bac: Double, from asOf: Date, to now: Date) -> Double
+
+    public static func label(for bac: Double) -> BACLabel
+}
+```
+
+Rules `estimate` must follow:
+
+1. Sort drinks by time. Start at BAC 0 at the first drink.
+2. Before adding each drink: `bac = max(0, bac - 0.015 * hoursSincePreviousEvent)`,
+   then add `grams / (weightGrams * r) * 100`.
+3. After the last drink, apply the same decay up to `now`.
+4. `hoursUntilZero = bac / 0.015`.
+5. No rounding inside the engine. Round only for display.
+6. Drink times in the future are not allowed (see "Drink times" in section 3). As a
+   backstop, `estimate` ignores any drink whose time is after `now`.
+7. A weight that is zero, negative, or not finite throws `BACError.invalidWeight`.
+
+Label thresholds use the lower bound of each band on the **unrounded** BAC. A BAC gets
+the highest band whose lower bound it has reached. This closes the gaps in the proposal's
+ranges (for example 0.0495 is Buzzed).
+
+| Label | BAC at or above | Below |
+| --- | --- | --- |
+| sober | 0 | 0.02 |
+| buzzed | 0.02 | 0.05 |
+| tipsy | 0.05 | 0.08 |
+| drunk | 0.08 | 0.15 |
+| veryDrunk | 0.15 | 0.20 |
+| blackoutRisk | 0.20 | 0.30 |
+| dangerous | 0.30 | no limit |
+
+Tests for this contract: checks A, D, and E in docs/BRIEF.md.
+
+---
+
+## 2. Drink analysis: request, response, replay
+
+### Cloud Function: `analyzeDrink` (callable, requires sign-in)
+
+Request: a resized JPEG (longest side 1024 px).
+
+Response (JSON). All fields are always present; unknown values are `null`.
+
+```json
+{
+  "status": "identified",
+  "drinkType": "beer",
+  "brand": "Bud Light",
+  "productName": "Bud Light",
+  "sizeMl": 355,
+  "abvPercent": 4.2,
+  "confidence": "high",
+  "sources": [
+    { "field": "brand",      "kind": "visible_on_package", "url": null },
+    { "field": "sizeMl",     "kind": "visible_on_package", "url": null },
+    { "field": "abvPercent", "kind": "manufacturer", "url": "https://example.com/product" }
+  ],
+  "notes": "Free text, optional"
+}
+```
+
+Allowed values:
+
+- `status`: `"identified"` or `"unsure"`
+- `drinkType`: `"beer"`, `"wine"`, `"spirit"`, `"cocktail"`, `"seltzer"`, `"other"`, `"unknown"`
+- `confidence`: `"high"`, `"medium"`, `"low"`
+- `sources[].kind`: `"visible_on_package"`, `"manufacturer"`, `"retailer"`, `"other_web"`, `"estimate"`
+
+### How the app turns the response into a logged drink
+
+Every analyzed drink is logged. The drink's `flag` tells the user how much to trust it.
+
+1. `status` is `"identified"` and `sizeMl` and `abvPercent` are non-null and plausible
+   (`1 <= sizeMl <= 2000`, `0 < abvPercent <= 95`): use them, `gramsBasis = "ai"`.
+   - `confidence` is `"low"`: `flag = "low_confidence"`.
+   - `confidence` is `"high"` or `"medium"`: `flag = "none"` (no badge).
+2. Anything else (`"unsure"`, missing values, out of range, malformed JSON): log one
+   standard drink (14 g), `gramsBasis = "standard_default"`, `flag = "unsure"`.
+3. The UI shows a badge only when `flag` is `"low_confidence"` or `"unsure"`, both to the
+   owner and to circle members. No badge for `"none"`. The owner can edit any drink at
+   any time, with or without a badge.
+4. If the owner edits name, size, or ABV: recompute grams, `gramsBasis = "user"`,
+   `flag = "none"`.
+5. Network or function failure: do not log silently. Offer retry or manual entry. Manual
+   entry means the user types name, size, and ABV, or picks one standard drink.
+
+The Gemini API key exists only in Cloud Function secrets.
+
+### Replay mode (for graders, demo, and check B)
+
+The app picks an analyzer through a protocol: `LiveAnalyzer` (calls the function) or
+`ReplayAnalyzer` (reads saved files). A launch flag chooses between them. Replay needs
+no Gemini key for analysis.
+
+- `testdata/images/photos/<photoId>.jpg`: the photo
+- `testdata/images/replay/<photoId>.json`: saved response, same shape as above
+- `testdata/images/labels.csv`: ground truth, columns
+  `photoId,drinkType,brand,sizeMl,abvPercent,packaged,notes`
+- `testdata/images/results/`: scored output of each eval run (command, date, result)
+
+Check B compares `replay/*.json` to `labels.csv`. For packaged drinks the ABV must match
+exactly (5 and 5.0 are equal). Report packaged and unlabeled drinks separately.
+
+---
+
+## 3. Firestore data model
+
+Core tier only. Do not create friends, feed, or post-photo collections until the stretch
+tiers begin.
+
+### The idea
+
+A person has **one active night at a time**. It begins when they tap **Start Night**, and
+it is shown only in the circles they choose to share it with. Their own copy is the source of truth. Each circle gets a read-only-for-others
+mirror of it, so a member's access depends only on membership in that circle. This is also
+what makes "removed member loses access" simple and testable.
+
+Why mirrors instead of one shared night: a night shown in several circles would need the
+security rules to check membership in any of a list of circles, which Firestore rules
+cannot do for queries. Mirroring keeps each rule a single path check.
+
+### Collections
+
+| Path | Fields | Notes |
+| --- | --- | --- |
+| `users/{uid}` | `username`, `displayName`, `createdAt` | Public profile. No private data, no email. |
+| `users/{uid}/private/profile` | `weightLbs`, `sex`, `updatedAt` | Only the owner can read or write. |
+| `users/{uid}/nights/{nightId}` | `startedAt`, `lastActivityAt`, `endedAt` (nullable), `endReason` (nullable), `checkedInAt` (nullable), `circleIds` (array), `snapshot` | **Source of truth.** Owner only. Also what the single-user fallback uses. |
+| `users/{uid}/nights/{nightId}/drinks/{drinkId}` | `time`, `name`, `drinkType`, `sizeMl` (nullable), `abvPercent` (nullable), `gramsBasis`, `flag`, `photoPath` | Owner only. |
+| `circles/{circleId}` | `creatorUid`, `createdAt` | `circleId` is the party code. |
+| `circles/{circleId}/members/{uid}` | `displayName`, `joinedAt` | Existence means the user is a member. |
+| `circles/{circleId}/removed/{uid}` | `removedAt` | Blocks rejoining. Only the creator writes it. |
+| `circles/{circleId}/nights/{nightId}` | `ownerUid`, `startedAt`, `lastActivityAt`, `endedAt`, `endReason`, `checkedInAt`, `snapshot` | **Mirror.** Same `nightId` as the source. Written only by the owner. |
+| `circles/{circleId}/nights/{nightId}/drinks/{drinkId}` | `time`, `name`, `drinkType`, `sizeMl`, `abvPercent`, `flag` | Mirror of the display fields. No `photoPath`. |
+
+- `snapshot` = `{ bac: Double, asOf: Timestamp }`. The owner's device rewrites it whenever
+  a drink is added, edited, or deleted, or when weight or sex changes. Viewers call
+  `BACKit.decayed(bac, from: asOf, to: now)` and then `BACKit.label(for:)`, so labels fall
+  on other people's screens without anyone knowing the owner's weight.
+- `endReason`: `"button"` or `"inactivity"`.
+- `gramsBasis`: `"ai"`, `"standard_default"`, or `"user"`.
+- `flag`: `"none"`, `"low_confidence"`, or `"unsure"`.
+- The party code is 8 characters from an alphabet without look-alike characters (no 0/O,
+  1/I/L), chosen at random.
+
+### Storage
+
+| Path | Who can read | Notes |
+| --- | --- | --- |
+| `drinkPhotos/{uid}/{nightId}/{drinkId}.jpg` | Owner only | Resized. Used only for AI analysis. Scheduled deletion is a stretch item. |
+
+### Keeping mirrors in sync
+
+The owner's device writes the source document and every mirror in one batched write
+(a Firestore batch is atomic). If it fails, nothing changes and the app retries. Mirrors
+can always be rebuilt from the source. Every action that changes a night or its drinks
+(add, edit, or delete a drink, end the night, check in, edit weight or sex) uses this
+path.
+
+### Behavior rules
+
+- **Drink times:** the app does not let a user set a drink time in the future. Security
+  rules also reject a drink whose `time` is later than `request.time` plus 5 minutes (the
+  allowance covers a phone clock that runs slightly fast).
+- **Back-dating:** a user can log a drink after the fact. Its `time` must be no more than
+  6 hours before now, which matches the 6-hour inactivity rule, and it can never be
+  earlier than the night's `startedAt`. To log something from before the night started,
+  the user first moves the night's start earlier (at most 6 hours before now). A drink
+  cannot be added to a night that has ended. Security rules enforce both limits.
+  Because every drink is on or after `startedAt`, a circle only ever shows drinks from the
+  night that was started, including drinks logged before the user joined that circle.
+- **Start Night:** the user taps Start Night. This creates the night with `startedAt` set to
+  the tap time. The user may set the start up to 6 hours earlier ("I started earlier").
+  `startedAt` can never be in the future, and the rules reject a start more than 6 hours
+  before `request.time`. The sheet then lists the circles that are eligible to share with
+  (see "Sharing guards"); the user picks which ones.
+- **Logging a drink with no active night:** the app asks "Start tonight?" and, if the user
+  agrees, starts a night with `startedAt` equal to that drink's time.
+- **One active night:** a user has at most one night with `endedAt == null`.
+- **Create circle:** the creator's device generates a random party code and creates
+  `circles/{code}` only if no document with that ID exists. On a collision it generates
+  a new code and tries again.
+- **Join:** a signed-in user creates their own `members/{uid}` document if the circle
+  exists, `removed/{uid}` does not, and the circle is less than 3 days old. If the user
+  has an active night, it is added to the circle (`circleIds` gets the code, a mirror is
+  created). If not, they are a member with no night yet, and the circle is preselected the
+  next time they tap Start Night.
+- **Sharing a night with a circle** only ever happens on purpose, never automatically:
+  (1) by joining or creating the circle while a night is active, which attaches it,
+  (2) by choosing the circle on the Start Night sheet, or
+  (3) by tapping "Share tonight" later for a circle that has not ended.
+  A new night is never shared into an older circle on its own.
+- **Sharing guards:** a night can be shared with a circle only if all of these hold:
+  the circle has not ended, the circle is less than 3 days old, and the night's
+  `startedAt` is no earlier than 12 hours before the circle's `createdAt`. The rules
+  enforce the last two by comparing timestamps. A matching calendar date is deliberately
+  not used, because one night out crosses midnight and phones use different time zones.
+- **Remove:** the creator deletes `members/{uid}` and creates `removed/{uid}`. After that
+  the person can no longer read the circle's nights or drinks. The removed person's own
+  data is untouched, and their device stops writing mirrors to that circle.
+- **Leave:** a member can delete their own `members/{uid}`.
+- **End the night:** per person. The owner sets `endedAt` with `endReason = "button"` on
+  the source and every mirror. It ends the night in all of the person's circles.
+- **Inactivity:** a night is over when `now - lastActivityAt >= 6 hours`. Activity means a
+  drink, photo, post, or check-in. Evaluated when the owner opens the app (writes
+  `endedAt = lastActivityAt + 6h`, `endReason = "inactivity"`). Until that write happens,
+  everyone else (and the circle-end calculation below) treats a night as ended once
+  `now - lastActivityAt >= 6 hours`, so a night does not stay open just because the
+  owner never reopened the app.
+- **Check-in:** the owner sets `checkedInAt` on the source and every mirror.
+- **Circle end:** a circle is ended when **either** (a) every member's most recent night
+  in that circle is ended, meaning `endedAt` is set or 6 hours have passed since its
+  `lastActivityAt`, **or** (b) 3 days have passed since `circles.createdAt`. Removed
+  members are ignored. This is derived, not stored: clients compute it from the circle's
+  mirrored nights and `createdAt`. In practice (a) ends most circles about 6 hours after
+  the last person's last activity. The 3-day limit stays as a hard cap because it is the
+  one part the security rules can enforce.
+- **After a circle ends:** no new members can join and the party code stops working.
+  Members can still read the circle's nights and drinks.
+- **Rules enforcement limit:** security rules enforce only the 3-day cutoff for joining.
+  They cannot count members, so the "everyone ended" rule is enforced by the app.
+- **Editing weight or sex:** the owner's device recomputes the BAC from the saved drinks
+  and rewrites the snapshot (source and mirrors). Past estimates change retroactively.
+
+### Access rules (the spec for checks C and F)
+
+| Data | Who can read | Who can write |
+| --- | --- | --- |
+| `users/{uid}` | Any signed-in user | Owner |
+| `users/{uid}/private/profile` | Owner only | Owner only |
+| `users/{uid}/nights/**` | Owner only | Owner only |
+| `circles/{circleId}` | Members | Create: any signed-in user as `creatorUid`. No deletes. |
+| `circles/{circleId}/members/{uid}` | Members | Create (before the 3-day cutoff, not removed) or delete: self. Delete: also the creator. |
+| `circles/{circleId}/removed/{uid}` | Creator | Creator |
+| `circles/{circleId}/nights/**` | Members | Only the owner of that night, only while a member, only if the circle is under 3 days old and the night's `startedAt` is no earlier than 12 hours before the circle's `createdAt`. |
+| `drinkPhotos/...` | Owner | Owner |
+
+A removed member loses read access to the circle's mirrors immediately, because their
+`members` document no longer exists.
+
+Emulator tests (in `firebase/`) must prove, at minimum:
+
+1. Nobody except the owner can read `users/{uid}/private/profile`, including circle members.
+2. Nobody except the owner can read `users/{uid}/nights/**` (the source documents).
+3. A circle member can read another member's mirrored night and drinks.
+4. A signed-in user who is not a member cannot read them.
+5. A removed member can no longer read them and cannot rejoin.
+6. Only the creator can remove a member.
+7. Only the owner can write their own night, drinks, and snapshot, and only while a member.
+8. Joining is denied once the circle is more than 3 days old.
+9. A drink with a `time` more than 5 minutes in the future is rejected.
+10. A user in two circles has their night visible in both, and removal from one circle
+    does not affect the other.
+11. A night cannot be shared into a circle that is more than 3 days old, or into a circle
+    created more than 12 hours after the night started.
+12. A drink with a `time` more than 6 hours in the past is rejected.
+13. A night cannot start in the future or more than 6 hours in the past, and a drink
+    cannot have a `time` earlier than its night's `startedAt`.
+
+Unit tests (outside the rules tests) must cover the derived logic: all nights ended means
+the circle is ended, one open night means active, removed members are ignored, 3 days
+after creation means ended, and the mirror batch contains the source plus one mirror per
+circle.
+
+---
+
+## 4. Known privacy limit (decided: option a)
+
+Circle members see each person's drinks (size and ABV) and a numeric BAC snapshot.
+Someone could compute grams from the drink and solve for `weight x r`. Weight and sex
+stay unreadable, but an approximate value is derivable.
+
+**Decision (Claire): accept it.** Weight and sex are described as "never directly
+readable by anyone else." Do not claim they are impossible to infer. Say this in
+README.md and docs/LIMITATIONS.md, and record the decision in docs/DECISIONS.md.
+
+Also: never copy a user's email address into any readable document. Google sign-in
+provides one, but only `displayName` is stored in `users/{uid}`.
+
+---
+
+## 5. Sign-in
+
+Google sign-in through Firebase Authentication (the Google provider with the iOS Google
+Sign-In SDK). The user's `displayName` comes from their Google profile and can be edited.
+Tests and the replay demo use fake accounts on the Firebase Auth Emulator, so graders do
+not need Google accounts. A seed script (in `firebase/`) creates Alice, Bob, and a third
+non-friend member for the demo and the rules tests.
+
+---
+
+## 6. Not covered yet (stretch tiers)
+
+Friends and usernames, the feed, post photos, friends-only visibility, scheduled photo
+deletion, and rideshare links. Add their contracts here before starting each one.
