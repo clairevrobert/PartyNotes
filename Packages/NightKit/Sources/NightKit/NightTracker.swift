@@ -1,7 +1,7 @@
 import Foundation
 import BACKit
 
-// STUB: API only, behavior not implemented yet (tests first).
+// Night lifecycle (CONTRACTS.md section 3) with an injected Clock.
 // No BAC math here: all of it goes through BACKit.
 
 public enum EndReason: String, Equatable { case button, inactivity }
@@ -27,6 +27,7 @@ public enum NightError: Error, Equatable {
     case drinkTooOld            // more than 6 h before now
     case startInFuture
     case startTooEarly          // more than 6 h before now
+    case invalidGrams           // not finite or not positive
 }
 
 public final class NightTracker {
@@ -35,24 +36,70 @@ public final class NightTracker {
     public private(set) var night: Night?
     public private(set) var drinks: [DrinkEvent]
 
+    private let clock: Clock
+    private let weightLbs: Double   // never logged or printed
+    private let sex: Sex
+
     public init(clock: Clock, weightLbs: Double, sex: Sex,
                 night: Night? = nil, drinks: [DrinkEvent] = []) {
+        self.clock = clock
+        self.weightLbs = weightLbs
+        self.sex = sex
         self.night = night
         self.drinks = drinks
     }
 
-    /// True when the night is over (button, or 6 h since last activity).
-    public var isEnded: Bool { false }
+    /// True when a night exists and is over (button, or 6 h since last activity).
+    public var isEnded: Bool {
+        guard let night else { return false }
+        return night.endedAt != nil || inactivityElapsed(night)
+    }
 
-    /// App open / timer tick: writes endedAt for an inactive night.
-    public func evaluateInactivity() {}
+    /// True when a night exists and is still open.
+    public var isActive: Bool { night != nil && !isEnded }
 
-    public func startNight(startedAt: Date? = nil) throws {}
+    /// App open / timer tick: writes endedAt = lastActivityAt + 6 h for an inactive night.
+    public func evaluateInactivity() {
+        guard var n = night, n.endedAt == nil, inactivityElapsed(n) else { return }
+        n.endedAt = n.lastActivityAt.addingTimeInterval(Self.inactivityWindow)
+        n.endReason = .inactivity
+        night = n
+    }
+
+    /// Starts a night. `startedAt` may be up to 6 h before now, never in the future.
+    public func startNight(startedAt: Date? = nil) throws {
+        evaluateInactivity()
+        guard !isActive else { throw NightError.nightAlreadyActive }
+        let now = clock.now
+        let start = startedAt ?? now
+        guard start <= now else { throw NightError.startInFuture }
+        guard now.timeIntervalSince(start) <= Self.inactivityWindow else { throw NightError.startTooEarly }
+        night = Night(startedAt: start, lastActivityAt: now)
+        drinks = []
+    }
 
     /// Logs a drink as of the injected clock. `time` defaults to now.
-    public func logDrink(grams: Double, at time: Date? = nil) throws {}
+    /// Activity time is the time of logging, not the drink's own time.
+    public func logDrink(grams: Double, at time: Date? = nil) throws {
+        evaluateInactivity()
+        guard var n = night, !isEnded else { throw NightError.noActiveNight }
+        guard grams.isFinite, grams > 0 else { throw NightError.invalidGrams }
+        let now = clock.now
+        let drinkTime = time ?? now
+        guard drinkTime <= now else { throw NightError.drinkInFuture }
+        guard now.timeIntervalSince(drinkTime) <= Self.inactivityWindow else { throw NightError.drinkTooOld }
+        guard drinkTime >= n.startedAt else { throw NightError.drinkBeforeNightStart }
+        drinks.append(DrinkEvent(time: drinkTime, grams: grams))
+        n.lastActivityAt = now
+        night = n
+    }
 
+    /// Current estimate from BACKit. An ended night keeps decaying until 0.
     public func estimate() throws -> BACEstimate {
-        BACEstimate(bac: 0, label: .sober, hoursUntilZero: 0)
+        try BACKit.estimate(weightLbs: weightLbs, sex: sex, drinks: drinks, now: clock.now)
+    }
+
+    private func inactivityElapsed(_ n: Night) -> Bool {
+        clock.now.timeIntervalSince(n.lastActivityAt) >= Self.inactivityWindow
     }
 }
