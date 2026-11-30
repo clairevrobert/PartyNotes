@@ -1,0 +1,10 @@
+.env
+firebase/functions/.env
+GoogleService-Info.plist
+xcuserdata/
+*.xcuserstate
+.DS_Store
+node_modules/
+firebase/*-debug.log
+firebase/.firebase/
+firebase/emulator-data/
