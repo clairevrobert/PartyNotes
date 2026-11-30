@@ -190,6 +190,28 @@ the value reaches, on the unrounded number.
 
 ---
 
+## Check E: time (6-hour inactivity rule and falling labels)
+
+Approved by Claire on Nov 30, 2026. Worked by hand from CONTRACTS.md section 3
+("Inactivity": a night is over when `now - lastActivityAt >= 6 hours`; `endedAt =
+lastActivityAt + 6h`, `endReason = "inactivity"`) and Claire's decision that
+`lastActivityAt` is the time of logging. L is `lastActivityAt`.
+
+| # | Setup | Expected |
+| --- | --- | --- |
+| E1 | now = L + 5 h 59 m 59 s | Not ended |
+| E2 | now = L + 6 h exactly | Ended, endReason inactivity, endedAt = L + 6 h |
+| E3 | now = L + 10 h, app opened for the first time since L | Ended, endedAt = L + 6 h (not now) |
+| E4 | A drink is logged at L + 5 h, so lastActivityAt becomes L + 5 h | Not ended at L + 10 h 59 m 59 s. Ended at L + 11 h with endedAt = L + 11 h |
+| E5 | 180 lb male, 112 g at t0 (peak 112 / 55,519.66 x 100 = 0.2017), no new input, clock advanced | +0 h: 0.2017 blackoutRisk. +6 h: 0.1117 drunk. +9 h: 0.0667 tipsy. +14 h: 0 sober. |
+| E6 | Same person as E5 | Night is ended at +6 h (E2). Display at +6 h still shows 0.1117 drunk, not sober. Level never rises between rows. |
+| E7 | Drink logged with no active night, or after the night ended | App asks "Start tonight?". The drink is not added to the ended night. |
+
+Tolerance for E5 and E6: BAC within 0.0005, labels exact. No row sits on a label
+edge. Dates in E1 to E4 are exact (0 s tolerance).
+
+---
+
 ## Notes for whoever writes the tests
 
 - **Floating-point trap.** A value computed by subtraction can land a hair below a band edge
