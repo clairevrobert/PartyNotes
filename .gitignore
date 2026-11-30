@@ -8,3 +8,5 @@ node_modules/
 firebase/*-debug.log
 firebase/.firebase/
 firebase/emulator-data/
+.build/
+.swiftpm/
