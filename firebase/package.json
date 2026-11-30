@@ -1,0 +1,6 @@
+{
+  "name": "partynotes-firebase",
+  "private": true,
+  "scripts": { "emulators": "firebase emulators:start" },
+  "devDependencies": { "firebase-tools": "^14.0.0" }
+}
