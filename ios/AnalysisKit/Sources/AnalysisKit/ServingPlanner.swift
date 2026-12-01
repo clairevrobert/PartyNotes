@@ -18,7 +18,7 @@ public enum ServingAnswer: Equatable {
 }
 
 public enum ServingRules {
-    /// PENDING CLAIRE: proposed by an agent, not confirmed (docs/DECISIONS.md, Nov 30).
+    /// Confirmed by Claire on Dec 1, 2026 (docs/DECISIONS.md). Strictly above this asks shots/glasses.
     public static let multiServeMinMl = 200.0
     public static let shotMl = 44.36
     public static let glassMl = 147.87

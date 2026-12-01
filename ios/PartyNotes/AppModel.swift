@@ -123,8 +123,8 @@ final class AppModel: ObservableObject {
 
     /// Logs a drink from the photo flow or manual entry. `draft.sizeMl` is the volume drunk and
     /// `draft.grams` already came from BACKit.grams (or the 14 g standard drink).
-    /// A zero-gram drink (non-alcoholic) is recorded on the active night without touching the
-    /// BAC tracker, which rejects non-positive grams.
+    /// A zero-gram drink (non-alcoholic) is recorded on the night without touching the BAC
+    /// tracker, which rejects non-positive grams. Callers start a night first if none is active.
     func logDraft(_ draft: DrinkDraft, hoursAgo: Double = 0) async -> Bool {
         guard let tracker, let id = nightId else { return false }
         let time = clock.now.addingTimeInterval(-hoursAgo * 3600)

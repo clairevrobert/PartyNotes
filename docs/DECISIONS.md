@@ -25,3 +25,7 @@
 - Check B unlabeled drinks (wine glass, shot glass): chose report-only with grams error, a miss only if the type is wrong, over inventing tolerances.
 - Photos stay `.jpeg`; replay matches by photoId. Chose that over renaming 20 files to `.jpg`.
 - Live capture: approved one retry of the live call, then capturing all 20 only if it succeeded.
+
+## 2026-12-01 Zero-gram drinks and the 200 mL threshold (Claire)
+- No-alcohol drink (water, Red Bull) with no active night: show "nothing to log", or start a night and log it. Chose: start a night. Reason: people may want to log how much water they drink. The drink is saved to the night but skips the BAC tracker (NightKit rejects 0 g).
+- `multiServeMinMl = 200` confirmed as proposed. Spirit or wine strictly above 200 mL asks shots or glasses.

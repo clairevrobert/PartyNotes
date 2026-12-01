@@ -199,10 +199,9 @@ struct PhotoLogView: View {
     // MARK: log
 
     private func submit() {
-        guard let d = model.finalDraft else { return }
-        if app.hasActiveNight { Task { await commit() } }
-        else if d.grams == 0 { app.errorMessage = "This drink has no alcohol, so there is nothing to log." }
-        else { askStartNight = true }
+        guard model.finalDraft != nil else { return }
+        // No active night: ask to start one, even for a no-alcohol drink like water.
+        if app.hasActiveNight { Task { await commit() } } else { askStartNight = true }
     }
 
     private func commit() async {

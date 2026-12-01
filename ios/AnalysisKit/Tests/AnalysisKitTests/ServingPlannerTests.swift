@@ -31,7 +31,7 @@ final class ServingPlannerTests: XCTestCase {
     }
 
     func testThresholdIsStrictlyAbove200() {
-        XCTAssertEqual(ServingRules.multiServeMinMl, 200)   // pending Claire's confirmation
+        XCTAssertEqual(ServingRules.multiServeMinMl, 200)   // confirmed by Claire, Dec 1
         XCTAssertEqual(ServingPlanner.question(for: drink(type: .spirit, size: 200, abv: 40, container: .bottle)),
                        .wholeContainer)
         XCTAssertEqual(ServingPlanner.question(for: drink(type: .spirit, size: 200.5, abv: 40, container: .bottle)),
