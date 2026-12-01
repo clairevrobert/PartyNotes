@@ -458,7 +458,7 @@ objected to; she can change them.
 
 | Data | Who can read | Who can write |
 | --- | --- | --- |
-| `circles/{circleId}` `name` | Members (the circle row) | Create only, by the creator. Keys exactly `creatorUid, createdAt, name`; `name` a string of 1 to 40 characters. No updates. |
+| `circles/{circleId}` `name` | Members (the circle row) | Create only, by the creator. Keys exactly `creatorUid, createdAt, name`; `name` a string of 1 to 40 characters. Circles created before this tier keep working (they have no `name`). No updates. |
 | `users/{uid}/invites/{circleId}` | As before | As before, keys limited to `fromUid, createdAt, circleName`; a present `circleName` must equal the circle's `name`. |
 | `users/{uid}/trophies/{awardId}` | The owner, and anyone in a friendship with `uid` (get and list). | Create: the owner only; keys exactly `trophyId, nightId, earnedAt`; `trophyId` one of the 9 ids below; `awardId == nightId + '_' + trophyId`; `earnedAt == request.time`; the source night `users/{me}/nights/{nightId}` has `endedAt` set (checked after the batch). Delete: the owner (hides it from friends). No updates, so a repeat award cannot change or double count. |
 
@@ -508,7 +508,7 @@ Behavior:
 
 Stretch 1b emulator tests (T-n). Each allow has its nearest deny:
 1. A circle can be created with a `name` of 1 to 40 characters (1 and 40 allowed).
-2. A circle with an empty name, a name over 40 characters, a non-string name, or an extra key is rejected.
+2. A circle with no name, an empty name, a name over 40 characters, a non-string name, or an extra key is rejected.
 3. A member can read the circle's `name`; a non-member cannot.
 4. Nobody can update a circle's `name`, including the creator.
 5. The owner can create a trophy for a night that has ended, alone or in the end-of-night batch.

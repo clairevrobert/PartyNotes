@@ -103,13 +103,13 @@ describe('circles, members, removed', () => {
     await assertFails(getDoc(doc(anon(), 'circles', C1)));
     // create (circle and creator's member doc in one batch, like CircleRules.create)
     const b = writeBatch(as(CAROL));
-    b.set(doc(as(CAROL), 'circles', C2), { creatorUid: CAROL, createdAt: serverTimestamp() });
+    b.set(doc(as(CAROL), 'circles', C2), { creatorUid: CAROL, createdAt: serverTimestamp(), name: 'Carol’s Party Circle' });
     b.set(doc(as(CAROL), 'circles', C2, 'members', CAROL), { displayName: 'Carol', joinedAt: serverTimestamp() });
     await assertSucceeds(b.commit());
     // wrong creator, and a backdated createdAt (would dodge the 3-day and 12 h checks)
-    await assertFails(setDoc(doc(as(BOB), 'circles', 'CCCCCCCC'), { creatorUid: CAROL, createdAt: serverTimestamp() }));
-    await assertFails(setDoc(doc(as(BOB), 'circles', 'DDDDDDDD'), { creatorUid: BOB, createdAt: ts(Date.now() - 2 * DAY) }));
-    await assertFails(setDoc(doc(anon(), 'circles', 'EEEEEEEE'), { creatorUid: BOB, createdAt: serverTimestamp() }));
+    await assertFails(setDoc(doc(as(BOB), 'circles', 'CCCCCCCC'), { creatorUid: CAROL, createdAt: serverTimestamp(), name: 'Party' }));
+    await assertFails(setDoc(doc(as(BOB), 'circles', 'DDDDDDDD'), { creatorUid: BOB, createdAt: ts(Date.now() - 2 * DAY), name: 'Party' }));
+    await assertFails(setDoc(doc(anon(), 'circles', 'EEEEEEEE'), { creatorUid: BOB, createdAt: serverTimestamp(), name: 'Party' }));
     // no updates (not even by the creator), no deletes
     await assertFails(updateDoc(doc(as(ALICE), 'circles', C1), { creatorUid: BOB }));
     await assertFails(updateDoc(doc(as(BOB), 'circles', C1), { creatorUid: BOB }));

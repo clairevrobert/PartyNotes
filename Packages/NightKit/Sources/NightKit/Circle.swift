@@ -91,6 +91,12 @@ public struct NightSource: Equatable {
     }
 }
 
+/// Circle names (CONTRACTS section 3 "Stretch 1b"). RED STUB: returns "" until implemented.
+public enum CircleNaming {
+    public static let maxLength = 40
+    public static func resolve(custom: String?, creatorName: String) -> String { "" }
+}
+
 public enum CircleRules {
     public static let codeLength = 8
     /// 33 characters: no 0, O, I (Claire, Dec 1, 2026; CONTRACTS section 3 lists the old set).
@@ -118,7 +124,8 @@ public enum CircleRules {
     }
 
     /// circles/{code} plus the creator's members/{uid}, to be committed as one batch.
-    public static func create(code: String, creatorUid: String, displayName: String) -> [FirestoreWrite] {
+    public static func create(code: String, creatorUid: String, displayName: String,
+                              name: String? = nil) -> [FirestoreWrite] {   // RED STUB: `name` is ignored
         [FirestoreWrite(path: "circles/\(code)", op: .create,
                         fields: ["creatorUid": .string(creatorUid), "createdAt": .serverTimestamp]),
          FirestoreWrite(path: "circles/\(code)/members/\(creatorUid)", op: .create,

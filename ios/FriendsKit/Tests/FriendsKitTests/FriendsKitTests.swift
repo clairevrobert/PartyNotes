@@ -97,6 +97,17 @@ final class InviteTests: XCTestCase {
                        FirestoreWrite(path: "users/carol/invites/ABCD2345", op: .set,
                                       fields: ["fromUid": .string("alice"), "createdAt": .serverTimestamp]))
     }
+    // testdata/trophies/expected_values.md, "Circle names": the invite carries the circle name when there is one.
+    func testInviteWriteWithCircleName() {
+        XCTAssertEqual(Invites.inviteWrite(from: "alice", to: "carol", circleId: "ABCD2345", circleName: "Fiesta"),
+                       FirestoreWrite(path: "users/carol/invites/ABCD2345", op: .set,
+                                      fields: ["fromUid": .string("alice"), "createdAt": .serverTimestamp,
+                                               "circleName": .string("Fiesta")]))
+    }
+    func testInviteWriteWithNilNameOmitsTheField() {
+        XCTAssertEqual(Invites.inviteWrite(from: "alice", to: "carol", circleId: "ABCD2345", circleName: nil).fields.keys.sorted(),
+                       ["createdAt", "fromUid"])
+    }
     func testDeleteWrite() {
         XCTAssertEqual(Invites.deleteWrite(me: "carol", circleId: "ABCD2345"),
                        FirestoreWrite(path: "users/carol/invites/ABCD2345", op: .delete))

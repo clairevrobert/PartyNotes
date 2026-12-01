@@ -80,3 +80,7 @@ Claire chose a dark nightlife look with neon accents (pink, violet, cyan), like 
 - Cinderella: anyone who taps out (button) before midnight.
 - Invites show the circle name. Circle name stays create-only and friends read trophies (recommended set kept).
 - Cloud Function awarding: not decided yet. Claire first asked whether the app has Cloud Functions (only analyzeDrink and ping).
+
+## 2026-12-01 Circle name is required on new circles (Claire)
+- Options: keep `name` optional in the rules (existing circle-create test unchanged) vs require it (agent edits that test). Chose: require it.
+- Test change, data shape only: firestore.test.mjs lines 106, 110, 111, 112 each gained `name`. Line 106 is an allow; 110 to 112 are denies that would otherwise fail for the missing name instead of their own reason (wrong creator, backdated createdAt, signed out). No assertion changed.

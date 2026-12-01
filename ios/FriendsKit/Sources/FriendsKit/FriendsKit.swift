@@ -92,7 +92,7 @@ public enum Friends {
 // MARK: invites
 
 public enum Invites {
-    public static func inviteWrite(from: String, to: String, circleId: String) -> FirestoreWrite {
+    public static func inviteWrite(from: String, to: String, circleId: String, circleName: String? = nil) -> FirestoreWrite {   // RED STUB: circleName ignored
         FirestoreWrite(path: "users/\(to)/invites/\(circleId)", op: .set,
                        fields: ["fromUid": .string(from), "createdAt": .serverTimestamp])
     }
