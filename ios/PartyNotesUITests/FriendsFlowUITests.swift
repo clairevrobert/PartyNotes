@@ -26,8 +26,11 @@ final class FriendsFlowUITests: XCTestCase {
         gate.tap(); gate.typeText(ann.username)               // still taken
         app.buttons["gateSubmit"].tap()
         XCTAssertTrue(app.staticTexts["gateError"].waitForExistence(timeout: 20), "still refused")
-        gate.tap(); gate.typeText(XCUIKeyboardKey.delete.rawValue)  // edit the name to a free one
-        gate.typeText("x")
+        // Clear the field (one delete per character; extra deletes on an empty field do nothing),
+        // then type a brand-new free username.
+        gate.tap()
+        gate.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: ann.username.count + 2))
+        gate.typeText(TestAccount.unique("free").username)
         app.buttons["gateSubmit"].tap()
         XCTAssertTrue(app.textFields["weightField"].waitForExistence(timeout: 30), "free username gets in")
         // Back out of this account.
@@ -38,7 +41,7 @@ final class FriendsFlowUITests: XCTestCase {
         let ben = TestAccount.unique("ben")
         TestAccount.signUp(app, email: ben.email, displayName: "Ben", username: ben.username)
         TestAccount.onboard(app)
-        app.buttons["friendsLink"].tap()
+        TestAccount.openFriends(app)
         let search = app.textFields["friendSearchField"]
         XCTAssertTrue(search.waitForExistence(timeout: 20))
         search.tap(); search.typeText(ann.username)
@@ -52,9 +55,8 @@ final class FriendsFlowUITests: XCTestCase {
 
         // Ann signs back in and accepts.
         TestAccount.signIn(app, email: ann.email)
-        let friendsLink = app.buttons["friendsLink"]
-        XCTAssertTrue(friendsLink.waitForExistence(timeout: 30))
-        friendsLink.tap()
+        XCTAssertTrue(app.buttons["settingsLink"].waitForExistence(timeout: 30), "signed in")
+        TestAccount.openFriends(app)
         let accept = app.buttons["acceptRequestButton"]
         XCTAssertTrue(accept.waitForExistence(timeout: 20), "Ann sees Ben's request")
         accept.tap()

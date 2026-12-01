@@ -45,6 +45,15 @@ enum TestAccount {
         app.buttons["continueButton"].tap()
     }
 
+    /// Opens Friends from Home. The row is at the bottom of a lazy List, so scroll until it exists.
+    static func openFriends(_ app: XCUIApplication) {
+        let link = app.buttons["friendsLink"]
+        var tries = 0
+        while !link.exists && tries < 8 { app.swipeUp(); tries += 1 }
+        XCTAssertTrue(link.waitForExistence(timeout: 10), "Friends link")
+        link.tap()
+    }
+
     /// Home, then Settings, then Sign out.
     static func signOut(_ app: XCUIApplication) {
         let gear = app.buttons["settingsLink"]
