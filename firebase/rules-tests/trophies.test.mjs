@@ -64,6 +64,8 @@ describe('circle names', () => {
     await assertFails(createCircleBatch(ALICE, 'BBBBBBB2', { name: 'z'.repeat(41) }));
     await assertFails(createCircleBatch(ALICE, 'BBBBBBB3', { name: 12345 }));
     await assertFails(createCircleBatch(ALICE, 'BBBBBBB4', { name: null }));
+    await assertFails(createCircleBatch(ALICE, 'BBBBBB41', { name: ['x'] }));          // a list has a size() too
+    await assertFails(createCircleBatch(ALICE, 'BBBBBB42', { name: { a: 1 } }));       // and so does a map
     await assertFails(createCircleBatch(ALICE, 'BBBBBBB5', { name: 'ok', nickname: 'extra' }));
     await assertFails(createCircleBatch(ALICE, 'BBBBBBB6', { extra: 1 }));
   });
