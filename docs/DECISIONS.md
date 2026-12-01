@@ -41,3 +41,11 @@
 - Empty circle (no nights yet): stays open as a lobby until the 3-day cap (chosen) vs requiring a night to create a circle.
 - Members see the level label and time to zero, never a BAC number. Unsure drinks count as one standard drink and show an "Unsure" badge. Water is shown but not counted as a drink.
 - Full Start Night sheet ("I started earlier", party picker), "Share tonight", attach on join. Creator's member doc is written in the same batch as the circle.
+
+## 2026-12-01 Phase 5 privacy rules (Claire)
+- Base: branch from origin/main (Phase 4 merged). After the real rules pass, point the app scripts at firestore.rules and delete phase4.rules (done, ad4c28a).
+- Gaps in phase4.rules, all resolved as recommended. (a) Close the mirror takeover: updating a mirror needs the existing ownerUid to be the caller. (b) The 6 h start bound applies on source create and when startedAt changes; mirrors get only the circle-age and 12 h checks. (c) The 6 h and 5 min drink bounds apply to the source drink; mirror drinks get only the future bound and the startedAt check, because attach copies old drinks. (d) Keep the contract: no mirror writes once the circle is 3 days old, documented in LIMITATIONS. (e) The owner may delete their own mirror night and drinks after leaving or removal; options were contract-literal (no) or allow deletes only. (f) Key allowlists on users/{uid} and on mirror nights and drinks; keep createdAt == request.time on circle create. (g) All mirror writes except deletes need current membership. (h) Document what rules cannot enforce.
+- Reason for (e) and (f): both only reduce what members can read or leave behind.
+- Tooling: @firebase/rules-unit-testing with Node, one script, isolated emulator ports. Time boundaries tested 2 s inside and 1 s beyond, since the emulator clock cannot be pinned. Storage rules tested in the emulator.
+- startedAt: keep `startedAt <= request.time` literally as in CONTRACTS, no allowance for a fast phone clock and no contract change.
+- Ended nights: add the check that a source drink cannot be created on a night with endedAt set.
