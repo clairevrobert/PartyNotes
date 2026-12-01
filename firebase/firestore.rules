@@ -3,6 +3,8 @@ rules_version = '2';
 // rules", "Behavior rules") plus Claire's Phase 5 decisions in docs/DECISIONS.md.
 // Tested by scripts/run_rules_tests.sh (checks C and F).
 //
+// Stretch 1 (usernames, friends, invites, night summaries) is CONTRACTS section 3 "Stretch 1".
+//
 // What rules CANNOT enforce (the app does, see docs/LIMITATIONS.md): one active night per
 // user, member counts / "everyone ended" circle end, and the contents of circleIds on the
 // source night (mirror access is checked on the mirror side, so a wrong circleIds exposes
@@ -19,6 +21,15 @@ service cloud.firestore {
     function circleYoung(c) { return request.time < circleCreated(c) + duration.value(3, 'd'); }
     function nightStartOk(c, started) { return started >= circleCreated(c) - duration.value(12, 'h'); }
 
+    // Stretch 1 helpers. pairId is the two uids sorted ascending and joined with '_'.
+    function pairId(a, b) { return a < b ? a + '_' + b : b + '_' + a; }
+    function areFriends(a, b) { return exists(/databases/$(db)/documents/friendships/$(pairId(a, b))); }
+    function usernameOk(n) { return n is string && n.matches('[a-z0-9_]{3,20}'); }
+    // The registry document for this name is owned by the writer and exists after the batch.
+    function usernameClaimed(n) {
+      return usernameOk(n) && getAfter(/databases/$(db)/documents/usernames/$(n)).data.uid == me();
+    }
+
     // The same instant, give or take 1 s. Timestamps round-trip through a Swift Date, which can
     // change the last microsecond; an unchanged value must not count as an edit.
     function sameTime(a, b) {
@@ -30,14 +41,51 @@ service cloud.firestore {
 
     // ---- Users: public profile, private profile, source nights and drinks -------------------
     match /users/{uid} {
-      allow read: if signedIn();
-      // Only these keys: weight, sex and email can never end up in the public profile.
+      // get only (CONTRACTS, changed Dec 1 2026): look up one uid, never list or query users.
+      allow get: if signedIn();
+      // Only these keys: weight, sex and email can never end up in the public profile. A
+      // username must have a registry document owned by the writer (same batch).
       allow create, update: if signedIn() && me() == uid
-                            && request.resource.data.keys().hasOnly(['username', 'displayName', 'createdAt']);
+                            && request.resource.data.keys().hasOnly(['username', 'displayName', 'createdAt'])
+                            && (!('username' in request.resource.data)
+                                || usernameClaimed(request.resource.data.username));
       allow delete: if signedIn() && me() == uid;
 
       match /private/{doc} {
         allow read, write: if signedIn() && me() == uid;
+      }
+
+      // Incoming friend requests to uid, from {from}. No updates.
+      match /friendRequests/{from} {
+        allow read: if signedIn() && (me() == uid || me() == from);
+        allow create: if signedIn() && me() == from && uid != me()
+                      && request.resource.data.fromUid == me()
+                      && !areFriends(me(), uid);
+        allow delete: if signedIn() && (me() == uid || me() == from);
+      }
+
+      // Circle invites: a member invites a friend; the friend joins with the normal join rule.
+      match /invites/{c} {
+        allow read: if signedIn() && me() == uid;
+        allow get: if signedIn() && resource.data.fromUid == me();
+        allow create: if signedIn() && uid != me()
+                      && request.resource.data.fromUid == me()
+                      && isMember(c, me()) && circleYoung(c) && areFriends(me(), uid);
+        allow delete: if signedIn() && (me() == uid || resource.data.fromUid == me());
+      }
+
+      // Friends-readable summary of a finished night. Only these keys, only these labels,
+      // and only once the source night has ended (checked after the batch).
+      match /history/{n} {
+        function historyOk() {
+          return request.resource.data.keys().hasOnly(['startedAt', 'endedAt', 'peakLabel'])
+              && request.resource.data.peakLabel in
+                   ['sober', 'buzzed', 'tipsy', 'drunk', 'veryDrunk', 'blackoutRisk', 'dangerous']
+              && getAfter(/databases/$(db)/documents/users/$(uid)/nights/$(n)).data.get('endedAt', null) != null;
+        }
+        allow read: if signedIn() && (me() == uid || areFriends(me(), uid));
+        allow create, update: if signedIn() && me() == uid && historyOk();
+        allow delete: if signedIn() && me() == uid;
       }
 
       match /nights/{n} {
@@ -65,6 +113,34 @@ service cloud.firestore {
                         && (sameTime(request.resource.data.time, resource.data.time) || timeInBounds());
         }
       }
+    }
+
+    // ---- Stretch 1: username registry and friendships ----------------------------------------
+    match /usernames/{name} {
+      allow get: if signedIn();   // exact lookup only: no list, no query
+      allow create: if signedIn() && usernameOk(name)
+                    && request.resource.data.keys().hasOnly(['uid', 'createdAt'])
+                    && request.resource.data.uid == me()
+                    && request.resource.data.createdAt == request.time
+                    && getAfter(/databases/$(db)/documents/users/$(me())).data.get('username', null) == name;
+      allow delete: if signedIn() && resource.data.uid == me();   // no updates
+    }
+
+    match /friendships/{pid} {
+      function otherUid(uids) { return uids[0] == me() ? uids[1] : uids[0]; }
+      // A get is decided by the id, so a non-friend cannot tell whether a friendship exists.
+      allow get: if signedIn() && me() in pid.split('_');
+      // Queries must be constrained to uids array-contains me.
+      allow list: if signedIn() && me() in resource.data.uids;
+      // Only the person who received the request creates the friendship.
+      allow create: if signedIn()
+                    && request.resource.data.keys().hasOnly(['uids', 'createdAt'])
+                    && request.resource.data.uids.size() == 2
+                    && me() in request.resource.data.uids
+                    && request.resource.data.uids[0] != request.resource.data.uids[1]
+                    && pid == pairId(request.resource.data.uids[0], request.resource.data.uids[1])
+                    && exists(/databases/$(db)/documents/users/$(me())/friendRequests/$(otherUid(request.resource.data.uids)));
+      allow delete: if signedIn() && me() in resource.data.uids;   // no updates
     }
 
     // ---- Circles ---------------------------------------------------------------------------
