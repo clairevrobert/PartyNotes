@@ -11,7 +11,6 @@ struct PhotoLogView: View {
     @State private var pickerItem: PhotosPickerItem?
     @State private var showCamera = false
     @State private var hoursAgo = 0.0
-    @State private var askStartNight = false
     var onManualEntry: () -> Void = {}
 
     private let replay: ReplayAnalyzer?
@@ -44,10 +43,6 @@ struct PhotoLogView: View {
             .preferredColorScheme(.dark)
             .navigationTitle("Log from a photo")
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }   // logs nothing
-            .confirmationDialog("Start tonight?", isPresented: $askStartNight, titleVisibility: .visible) {
-                Button("Start tonight") { Task { await app.startNight(hoursAgo: hoursAgo); await commit() } }
-                Button("Cancel", role: .cancel) {}
-            } message: { Text("There is no active night. Your night will start at this drink's time.") }
         }
     }
 
@@ -212,8 +207,8 @@ struct PhotoLogView: View {
 
     private func submit() {
         guard model.finalDraft != nil else { return }
-        // No active night: ask to start one, even for a no-alcohol drink like water.
-        if app.hasActiveNight { Task { await commit() } } else { askStartNight = true }
+        // Logging needs an active night (CONTRACTS), even for a no-alcohol drink like water.
+        if app.hasActiveNight { Task { await commit() } } else { app.errorMessage = "Start the night first." }
     }
 
     private func commit() async {

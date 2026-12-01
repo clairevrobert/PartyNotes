@@ -45,17 +45,39 @@ enum TestAccount {
         app.buttons["continueButton"].tap()
     }
 
-    /// Opens Friends from Home. The row is at the bottom of a lazy List, so scroll until it exists.
+    /// Selects a bottom tab: "Home", "People" or "Profile" (Wave 2).
+    /// A tap right after the tab bar first appears can be dropped while the app is still loading its data,
+    /// so tap, check the tab is selected, and tap again if not.
+    static func tab(_ app: XCUIApplication, _ name: String) {
+        let button = app.tabBars.buttons[name]
+        XCTAssertTrue(button.waitForExistence(timeout: 30), "\(name) tab")
+        for _ in 0..<5 {
+            button.tap()
+            let selected = NSPredicate(format: "isSelected == true")
+            let done = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: selected, object: button)], timeout: 3)
+            if done == .completed { return }
+        }
+        XCTFail("\(name) tab never became selected")
+    }
+
+    /// People tab, then the top-right Friends button (Wave 3).
     static func openFriends(_ app: XCUIApplication) {
+        tab(app, "People")
         let link = app.buttons["friendsLink"]
-        var tries = 0
-        while !link.exists && tries < 8 { app.swipeUp(); tries += 1 }
         XCTAssertTrue(link.waitForExistence(timeout: 10), "Friends link")
         link.tap()
     }
 
-    /// Home, then Settings, then Sign out.
+    /// From the Friends screen: the top-right Add Friends button opens the username search.
+    static func openAddFriends(_ app: XCUIApplication) {
+        let add = app.buttons["addFriendsButton"]
+        XCTAssertTrue(add.waitForExistence(timeout: 10), "Add Friends button")
+        add.tap()
+    }
+
+    /// Profile tab, then the Settings gear, then Sign out.
     static func signOut(_ app: XCUIApplication) {
+        tab(app, "Profile")
         let gear = app.buttons["settingsLink"]
         XCTAssertTrue(gear.waitForExistence(timeout: 30))
         gear.tap()

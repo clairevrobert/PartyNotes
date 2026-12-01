@@ -4,6 +4,7 @@ import Combine
 import FirebaseFirestore
 import BACKit
 import NightKit
+import TrophyKit
 
 /// What the circle needs from the owner's own night. AppModel implements it.
 @MainActor
@@ -78,6 +79,16 @@ final class CircleModel: ObservableObject {
         }
     }
 
+    /// Circle trophies this device's own night wins, with that night's id. Nil until the circle has
+    /// ended and every member night's drinks have loaded (otherwise a half-loaded list could pick a wrong winner).
+    func circleTrophies() -> (nightId: String, trophies: Set<TrophyId>)? {
+        guard state == .active, let info, isEnded, let mine = latestNight[uid],
+              latestNight.values.allSatisfy({ drinksByNight[$0.id] != nil }) else { return nil }
+        let nights = latestNight.values.map { CircleMemberNight(night: $0, drinks: drinksByNight[$0.id] ?? []) }
+        return (mine.id, Trophies.circleAwards(for: uid, circle: info, members: nights,
+                                               memberUids: Set(members.map(\.id)), removed: [], now: now))
+    }
+
     var totals: GroupTotals { CircleView.totals(cards.flatMap(\.drinks)) }
 
     /// Offered on the Start Night sheet and "Share tonight".
@@ -97,7 +108,8 @@ final class CircleModel: ObservableObject {
         if let code = UserDefaults.standard.string(forKey: codeKey) { await open(code, previouslyMember: true) }
     }
 
-    func create() async {
+    /// `circleName` is the optional custom name; blank or nil gives "<your name>’s Party Circle".
+    func create(circleName: String? = nil) async {
         guard let name = cleanName() else { return }
         errorMessage = nil
         do {
@@ -106,7 +118,7 @@ final class CircleModel: ObservableObject {
             for _ in 0..<5 {
                 let code = CircleRules.generateCode(using: &rng)
                 do {
-                    try await BatchWriter.commit(CircleRules.create(code: code, creatorUid: uid, displayName: name))
+                    try await BatchWriter.commit(CircleRules.create(code: code, creatorUid: uid, displayName: name, name: circleName))
                     await open(code, previouslyMember: false)
                     await shareActiveNightIfAny()
                     return

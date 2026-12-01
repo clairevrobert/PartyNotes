@@ -232,7 +232,7 @@ cannot do for queries. Mirroring keeps each rule a single path check.
 | `users/{uid}/private/profile` | `weightLbs`, `sex`, `updatedAt` | Only the owner can read or write. |
 | `users/{uid}/nights/{nightId}` | `startedAt`, `lastActivityAt`, `endedAt` (nullable), `endReason` (nullable), `checkedInAt` (nullable), `circleIds` (array), `snapshot` | **Source of truth.** Owner only. Also what the single-user fallback uses. |
 | `users/{uid}/nights/{nightId}/drinks/{drinkId}` | `time`, `name`, `drinkType`, `sizeMl` (nullable), `abvPercent` (nullable), `gramsBasis`, `flag`, `photoPath` | Owner only. |
-| `circles/{circleId}` | `creatorUid`, `createdAt` | `circleId` is the party code. |
+| `circles/{circleId}` | `creatorUid`, `createdAt`, `name` | `circleId` is the party code. `name` was added in Stretch 1b (see below); older circles have none and the app shows "Party <code>". |
 | `circles/{circleId}/members/{uid}` | `displayName`, `joinedAt` | Existence means the user is a member. |
 | `circles/{circleId}/removed/{uid}` | `removedAt` | Blocks rejoining. Only the creator writes it. |
 | `circles/{circleId}/nights/{nightId}` | `ownerUid`, `startedAt`, `lastActivityAt`, `endedAt`, `endReason`, `checkedInAt`, `snapshot` | **Mirror.** Same `nightId` as the source. Written only by the owner. |
@@ -278,8 +278,11 @@ path.
   `startedAt` can never be in the future, and the rules reject a start more than 6 hours
   before `request.time`. The sheet then lists the circles that are eligible to share with
   (see "Sharing guards"); the user picks which ones.
-- **Logging a drink with no active night:** the app asks "Start tonight?" and, if the user
-  agrees, starts a night with `startedAt` equal to that drink's time.
+- **Logging a drink with no active night:** not allowed. The log buttons are disabled until the
+  user taps **Start the Night** (changed Dec 1, 2026 by Claire; before this the app asked "Start
+  tonight?"). To log something from before tonight started, use "I started earlier" on the Start
+  Night sheet. After a night ends, logging stays disabled until a new night is started. The rules
+  already reject a drink on an ended night or before `startedAt`, so they do not change.
 - **One active night:** a user has at most one night with `endedAt == null`.
 - **Create circle:** the creator's device generates a random party code and creates
   `circles/{code}` only if no document with that ID exists. On a collision it generates
@@ -376,7 +379,7 @@ Blocking is out of scope. Request spam cannot be rate-limited by rules (LIMITATI
 | `usernames/{username}` | `uid`, `createdAt` | Registry. The document ID is the lowercase username, so it is unique in the whole system. `createdAt` is the server time. |
 | `users/{uid}/friendRequests/{fromUid}` | `fromUid`, `createdAt` | Incoming friend request to `uid`. |
 | `friendships/{pairId}` | `uids` (the two uids), `createdAt` | `pairId` = the two uids sorted ascending and joined with `_`. One document per friendship. |
-| `users/{uid}/invites/{circleId}` | `fromUid`, `createdAt` | Invite to a circle, sent by a circle member who is the recipient's friend. |
+| `users/{uid}/invites/{circleId}` | `fromUid`, `createdAt`, `circleName` (optional) | Invite to a circle, sent by a circle member who is the recipient's friend. `circleName` added in Stretch 1b. |
 | `users/{uid}/history/{nightId}` | `startedAt`, `endedAt`, `peakLabel` | **Friends-readable summary** of one finished night. Same `nightId` as the source. `peakLabel` is one of `sober, buzzed, tipsy, drunk, veryDrunk, blackoutRisk, dangerous`. No BAC number, drinks, grams, circles, weight, sex, or email. |
 
 | Data | Who can read | Who can write |
@@ -408,7 +411,7 @@ Behavior:
 - **Profile page:** your own page lists your finished nights from your own data (date, level, drinks
   and grams, circles the night was shared with). A friend's page shows only that friend's `history`
   documents (date, start and end time, highest level). A circle is listed only if a night was shared
-  with it, and circles have no name, only the party code.
+  with it, and circles have no name, only the party code (until Stretch 1b, which adds names).
 - **Invites:** any circle member can invite a friend while the circle is under 3 days old. The friend
   taps Join, which uses the existing join rule, so a removed person still cannot rejoin.
 - Rules cannot check that `peakLabel` is true, or that the friend list is complete.
@@ -440,6 +443,87 @@ Stretch 1 emulator tests (S1-n). Each allow has its nearest deny:
 24. Only the owner can update or delete a summary.
 25. A circle member can invite a friend; a non-friend cannot be invited; a non-member cannot invite; a third person cannot read the invite; no invite once the circle is 3 days old; the recipient and the sender can delete it.
 26. An invited person who was removed from the circle still cannot join.
+
+### Stretch 1b: circle names, trophies
+
+Approved by Claire, Dec 1, 2026 (source: docs/proposals/trophies-ui.md, her answers in docs/DECISIONS.md).
+The agent wrote this text at her request. Items marked "agent's reading" were stated to Claire and not
+objected to; she can change them.
+
+| Path | Fields | Notes |
+| --- | --- | --- |
+| `circles/{circleId}` | `name` (new) | 1 to 40 characters, set once at creation by the creator. The app fills the default `"<creator display name>'s Party Circle"` when the field is left blank, so the stored value is never blank. No renaming. |
+| `users/{uid}/invites/{circleId}` | `circleName` (new, optional) | If present it must equal the circle's `name`, so it cannot be forged. Omitted for a circle with no name. |
+| `users/{uid}/trophies/{awardId}` | `trophyId`, `nightId`, `earnedAt` | One document per trophy per night. `awardId` = `<nightId>_<trophyId>`. `earnedAt` is the server time. No BAC number, grams, drinks, circle code, weight, sex or email. |
+
+| Data | Who can read | Who can write |
+| --- | --- | --- |
+| `circles/{circleId}` `name` | Members (the circle row) | Create only, by the creator. Keys exactly `creatorUid, createdAt, name`; `name` a string of 1 to 40 characters. Circles created before this tier keep working (they have no `name`). No updates. |
+| `users/{uid}/invites/{circleId}` | As before | As before, keys limited to `fromUid, createdAt, circleName`; a present `circleName` must equal the circle's `name`. |
+| `users/{uid}/trophies/{awardId}` | The owner, and anyone in a friendship with `uid` (get and list). | Create: the owner only; keys exactly `trophyId, nightId, earnedAt`; `trophyId` one of the 9 ids below; `awardId == nightId + '_' + trophyId`; `earnedAt == request.time`; the source night `users/{me}/nights/{nightId}` has `endedAt` set (checked after the batch). Delete: the owner (hides it from friends). No updates, so a repeat award cannot change or double count. |
+
+Trophy ids: `untouched_liver`, `hydro_homie`, `buzzing_for_joy`, `goldilocks_zone`,
+`heavyweight_champion`, `speedrunner`, `early_checkout`, `cinderella_award`, `last_call_legend`.
+A profile shows each earned trophy with its count (the number of documents with that `trophyId`),
+written "Name x3". A friend's profile shows the same.
+
+Trophy definitions (Claire, Dec 1, 2026). "Highest level" is `peakLabel`, computed with BACKit at each
+drink time (the same method as night summaries). Alcoholic drink = grams above 0; an "unsure" drink counts
+as one standard drink (existing rule). Water = `abvPercent == 0`.
+
+Personal trophies (the owner's device, from their own night, written at the end of the night):
+
+| Trophy | Awarded when |
+| --- | --- |
+| `untouched_liver` | The night has no alcoholic drink. No minimum number of logged drinks. |
+| `buzzing_for_joy` | Highest level is exactly `buzzed`. |
+| `goldilocks_zone` | Highest level is exactly `drunk`, nothing higher. |
+| `cinderella_award` | The night was ended with the button (`endReason == button`), and `endedAt` is before the first local midnight after `startedAt`, using the device's time zone at that moment. Agent's reading: a night whose `startedAt` is before 6:00 AM local never qualifies, and an inactivity end does not count. |
+
+Circle trophies (each member's device, when the circle has ended). Members considered: those with a night
+in that circle that the device can read (a member's most recent night in the circle; removed or departed
+members are ignored). A circle trophy is awarded only if at least 2 members have a night. Ties: every tied
+member wins (values within 1 second, or within 0.001 g or 1 mL, are tied).
+
+| Trophy | Awarded to |
+| --- | --- |
+| `hydro_homie` | Most total mL of water in the night; must be above 0. |
+| `heavyweight_champion` | Most total grams of alcohol (from `sizeMl` and `abvPercent`); must be above 0. |
+| `speedrunner` | Smallest gap between two consecutive alcoholic drinks in the night, among members with at least 2 alcoholic drinks. Needs at least 2 such members. A gap of 0 is valid. |
+| `early_checkout` | Earliest button-ending `endedAt`. A member whose night ended by inactivity cannot win. |
+| `last_call_legend` | Latest end time, where end time is `endedAt` for a button ending and `lastActivityAt` for an inactivity ending. |
+
+Behavior:
+- **When:** personal trophies are written in the same batch as the end-of-night write (button, or the
+  inactivity end evaluated on app open) and the night summary. Circle trophies are evaluated by each
+  member's device on app open and refresh, once the circle has ended (derived, section 3 "Circle end"),
+  for each such circle where the device has not yet awarded for its own night. The device writes only its
+  own trophies. All devices read the same mirrors and use the same rules, so they agree on the winners.
+- **Repeats:** the device reads its own trophy ids first and writes only missing ones, so a repeat
+  evaluation writes nothing.
+- A night shared with two circles can win the same circle trophy in both; it counts once (same `awardId`).
+- Nights that ended before Stretch 1b get no trophies.
+- Rules cannot check that a trophy is true (same limit as `peakLabel`), and a member who never reopens the
+  app after the circle ends does not receive circle trophies. Both go in docs/LIMITATIONS.md.
+
+Stretch 1b emulator tests (T-n). Each allow has its nearest deny:
+1. A circle can be created with a `name` of 1 to 40 characters (1 and 40 allowed).
+2. A circle with no name, an empty name, a name over 40 characters, a non-string name, or an extra key is rejected.
+3. A member can read the circle's `name`; a non-member cannot.
+4. Nobody can update a circle's `name`, including the creator.
+5. The owner can create a trophy for a night that has ended, alone or in the end-of-night batch.
+6. A trophy for a night still running, for a night that does not exist, or written by anyone else (a friend
+   included) is rejected.
+7. A trophy with an unknown `trophyId`, an extra key (for example a BAC number), a missing key, or a wrong
+   `awardId` is rejected.
+8. An `earnedAt` other than the server time is rejected.
+9. A second create of the same `awardId` is rejected (no update path), and nobody can update one.
+10. The owner can read and list their trophies; a friend can get one and list them; a non-friend, a person
+    who only sent a request, and a former friend cannot.
+11. A friend still cannot read the private profile, source nights, drinks, circle mirrors or circles.
+12. The owner can delete a trophy; a friend and a third person cannot.
+13. An invite with `circleName` equal to the circle's name works; a different name, a name on a circle with no
+    name, or an extra key is rejected; an invite without `circleName` still works.
 
 ---
 

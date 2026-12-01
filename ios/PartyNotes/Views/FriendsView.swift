@@ -5,6 +5,74 @@ import BACKit
 struct FriendsView: View {
     @EnvironmentObject var model: AppModel
     @ObservedObject var friends: FriendsModel
+
+    var body: some View {
+        List {
+            if let m = friends.message {
+                Text(m).font(.footnote).foregroundStyle(Theme.cyan).plainRow().accessibilityIdentifier("friendsMessage")
+            }
+
+            if !friends.invites.isEmpty {
+                Section("Party invites") {
+                    ForEach(friends.invites) { inv in
+                        HStack {
+                            VStack(alignment: .leading) {
+                                Text("\(inv.fromName) invited you")
+                                Text(inv.circleName ?? "Party \(inv.circleId)").font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Button("Join") { Task { await friends.acceptInvite(inv) } }
+                                .buttonStyle(.borderedProminent).tint(Theme.pink)
+                                .accessibilityIdentifier("joinInviteButton")
+                            Button("No") { Task { await friends.declineInvite(inv) } }.buttonStyle(.bordered)
+                        }
+                        .nightRow()
+                    }
+                }
+            }
+            if !friends.incoming.isEmpty {
+                Section("Friend requests") {
+                    ForEach(friends.incoming) { p in
+                        HStack {
+                            PersonRow(person: p)
+                            Spacer()
+                            Button("Accept") { Task { await friends.accept(p) } }
+                                .buttonStyle(.borderedProminent).tint(Theme.pink)
+                                .accessibilityIdentifier("acceptRequestButton")
+                            Button("Decline") { Task { await friends.decline(p) } }.buttonStyle(.bordered)
+                        }
+                        .nightRow()
+                    }
+                }
+            }
+            Section("Friends") {
+                if friends.friends.isEmpty { Text("No friends yet").foregroundStyle(.secondary).nightRow() }
+                ForEach(friends.friends) { p in
+                    NavigationLink { FriendProfileView(person: p) } label: { PersonRow(person: p) }
+                        .swipeActions { Button("Unfriend", role: .destructive) { Task { await friends.unfriend(p) } } }
+                        .nightRow()
+                        .accessibilityIdentifier("friend-\(p.username)")
+                }
+            }
+        }
+        .nightScreen()
+        .navigationTitle("Friends")
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                NavigationLink("Add Friends") { AddFriendView(friends: friends).environmentObject(model) }
+                    .accessibilityIdentifier("addFriendsButton")
+            }
+        }
+        .task { await friends.refresh() }
+        .refreshable { await friends.refresh() }
+        .onDisappear { friends.clearTransient() }
+    }
+}
+
+/// Username search (opened by Add Friends): an exact username, never a list of users.
+struct AddFriendView: View {
+    @EnvironmentObject var model: AppModel
+    @ObservedObject var friends: FriendsModel
     @State private var query = ""
 
     var body: some View {
@@ -44,54 +112,10 @@ struct FriendsView: View {
             if let m = friends.message {
                 Text(m).font(.footnote).foregroundStyle(Theme.cyan).plainRow().accessibilityIdentifier("friendsMessage")
             }
-
-            if !friends.invites.isEmpty {
-                Section("Party invites") {
-                    ForEach(friends.invites) { inv in
-                        HStack {
-                            VStack(alignment: .leading) {
-                                Text("\(inv.fromName) invited you")
-                                Text("Party \(inv.circleId)").font(.caption.monospaced()).foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            Button("Join") { Task { await friends.acceptInvite(inv) } }
-                                .buttonStyle(.borderedProminent).tint(Theme.pink)
-                                .accessibilityIdentifier("joinInviteButton")
-                            Button("No") { Task { await friends.declineInvite(inv) } }.buttonStyle(.bordered)
-                        }
-                        .nightRow()
-                    }
-                }
-            }
-            if !friends.incoming.isEmpty {
-                Section("Friend requests") {
-                    ForEach(friends.incoming) { p in
-                        HStack {
-                            PersonRow(person: p)
-                            Spacer()
-                            Button("Accept") { Task { await friends.accept(p) } }
-                                .buttonStyle(.borderedProminent).tint(Theme.pink)
-                                .accessibilityIdentifier("acceptRequestButton")
-                            Button("Decline") { Task { await friends.decline(p) } }.buttonStyle(.bordered)
-                        }
-                        .nightRow()
-                    }
-                }
-            }
-            Section("Friends") {
-                if friends.friends.isEmpty { Text("No friends yet").foregroundStyle(.secondary).nightRow() }
-                ForEach(friends.friends) { p in
-                    NavigationLink { FriendProfileView(person: p) } label: { PersonRow(person: p) }
-                        .swipeActions { Button("Unfriend", role: .destructive) { Task { await friends.unfriend(p) } } }
-                        .nightRow()
-                        .accessibilityIdentifier("friend-\(p.username)")
-                }
-            }
         }
         .nightScreen()
-        .navigationTitle("Friends")
-        .task { await friends.refresh() }
-        .refreshable { await friends.refresh() }
+        .navigationTitle("Add Friends")
+        .onDisappear { friends.clearTransient() }
     }
 }
 
@@ -118,6 +142,7 @@ struct FriendProfileView: View {
             Section {
                 PersonRow(person: person).nightRow()
             }
+            TrophiesSection(uid: person.uid)
             Section {
                 if let error { Text(error).foregroundStyle(Theme.danger).font(.footnote).nightRow() }
                 else if loaded && entries.isEmpty { Text("No nights shared yet").foregroundStyle(.secondary).nightRow() }

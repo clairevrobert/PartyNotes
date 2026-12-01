@@ -9,7 +9,6 @@ struct LogDrinkView: View {
     @State private var sizeText = ""
     @State private var abvText = ""
     @State private var hoursAgo = 0.0
-    @State private var askStartNight = false
     @State private var pending: (standard: Bool, size: Double?, abv: Double?)?
 
     private var size: Double? { Double(sizeText).flatMap { $0 > 0 ? $0 : nil } }
@@ -53,23 +52,13 @@ struct LogDrinkView: View {
             .nightScreen()
             .navigationTitle("Log a drink")
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
-            .confirmationDialog("Start tonight?", isPresented: $askStartNight, titleVisibility: .visible) {
-                Button("Start tonight") { Task { await start() } }
-                Button("Cancel", role: .cancel) { pending = nil }
-            } message: {
-                Text("There is no active night. Your night will start at this drink's time.")
-            }
         }
     }
 
     private func submit(standard: Bool) {
         pending = (standard, size, abv)
-        if model.hasActiveNight { Task { await commit() } } else { askStartNight = true }
-    }
-
-    private func start() async {
-        await model.startNight(hoursAgo: hoursAgo)   // start = the drink's time
-        await commit()
+        // Logging needs an active night (CONTRACTS): Home only offers it then, but the night may have ended meanwhile.
+        if model.hasActiveNight { Task { await commit() } } else { model.errorMessage = "Start the night first." }
     }
 
     private func commit() async {

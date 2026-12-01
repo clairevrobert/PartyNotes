@@ -16,6 +16,7 @@
 		066F7A3530BCE700007894EA /* NightKit in Frameworks */ = {isa = PBXBuildFile; productRef = 066F7A3330BCE700007894EA /* NightKit */; };
 		066F7A3830BCE700007894EA /* AnalysisKit in Frameworks */ = {isa = PBXBuildFile; productRef = 066F7A3730BCE700007894EA /* AnalysisKit */; };
 		066F7A3B30BCE700007894EA /* FriendsKit in Frameworks */ = {isa = PBXBuildFile; productRef = 066F7A3A30BCE700007894EA /* FriendsKit */; };
+		066F7A4B30BCE700007894EA /* TrophyKit in Frameworks */ = {isa = PBXBuildFile; productRef = 066F7A4A30BCE700007894EA /* TrophyKit */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -73,6 +74,7 @@
 				066F7A3530BCE700007894EA /* NightKit in Frameworks */,
 				066F7A3830BCE700007894EA /* AnalysisKit in Frameworks */,
 				066F7A3B30BCE700007894EA /* FriendsKit in Frameworks */,
+				066F7A4B30BCE700007894EA /* TrophyKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -142,6 +144,7 @@
 				066F7A3330BCE700007894EA /* NightKit */,
 				066F7A3730BCE700007894EA /* AnalysisKit */,
 				066F7A3A30BCE700007894EA /* FriendsKit */,
+				066F7A4A30BCE700007894EA /* TrophyKit */,
 			);
 			productName = PartyNotes;
 			productReference = 066F79F930BCDEB0007894EA /* PartyNotes.app */;
@@ -231,6 +234,7 @@
 				066F7A3130BCE700007894EA /* XCLocalSwiftPackageReference "../Packages/NightKit" */,
 				066F7A3630BCE700007894EA /* XCLocalSwiftPackageReference "AnalysisKit" */,
 				066F7A3930BCE700007894EA /* XCLocalSwiftPackageReference "FriendsKit" */,
+				066F7A4930BCE700007894EA /* XCLocalSwiftPackageReference "TrophyKit" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 066F79FA30BCDEB0007894EA /* Products */;
@@ -635,6 +639,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = FriendsKit;
 		};
+		066F7A4930BCE700007894EA /* XCLocalSwiftPackageReference "TrophyKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = TrophyKit;
+		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCRemoteSwiftPackageReference section */
@@ -689,6 +697,10 @@
 		066F7A3A30BCE700007894EA /* FriendsKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = FriendsKit;
+		};
+		066F7A4A30BCE700007894EA /* TrophyKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = TrophyKit;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

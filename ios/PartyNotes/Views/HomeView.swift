@@ -4,6 +4,7 @@ import BACKit
 
 struct HomeView: View {
     @EnvironmentObject var model: AppModel
+    @Binding var selectedTab: AppTab
     @State private var showLog = false
     @State private var showPhoto = false
     @State private var showStart = false
@@ -46,74 +47,65 @@ struct HomeView: View {
                 Text(message).foregroundStyle(Theme.danger).font(.footnote).plainRow()
             }
             Section {
-                if !model.hasActiveNight {
-                    Button("Start night") { showStart = true }
+                if model.hasActiveNight {
+                    // Logging exists only while a night is running (CONTRACTS "Logging a drink with no active night").
+                    Button("Log a drink") { showLog = true }
+                        .buttonStyle(GhostButtonStyle(color: Theme.pink))
+                        .accessibilityIdentifier("logButton")
+                    Button("Log from a photo") { showPhoto = true }
+                        .buttonStyle(GhostButtonStyle(color: Theme.cyan))
+                        .accessibilityIdentifier("photoLogButton")
+                } else {
+                    Button("Start the Night") { showStart = true }
                         .buttonStyle(NeonButtonStyle())
                         .accessibilityIdentifier("startNightButton")
                 }
-                Button("Log a drink") { showLog = true }
-                    .buttonStyle(GhostButtonStyle(color: Theme.pink))
-                    .accessibilityIdentifier("logButton")
-                Button("Log from a photo") { showPhoto = true }
-                    .buttonStyle(GhostButtonStyle(color: Theme.cyan))
-                    .accessibilityIdentifier("photoLogButton")
+                Button("PartyCircle") { selectedTab = .people }
+                    .buttonStyle(model.hasActiveNight ? AnyButtonStyle(GhostButtonStyle(color: Theme.violet))
+                                                      : AnyButtonStyle(NeonButtonStyle()))
+                    .accessibilityIdentifier("partyLink")
             }
             .plainRow()
-            Section("Tonight's drinks") {
-                if model.drinks.isEmpty { Text("No drinks yet").foregroundStyle(.secondary).nightRow() }
-                ForEach(model.drinks) { d in
-                    HStack {
-                        VStack(alignment: .leading) {
-                            Text(d.name)
-                            Text(d.time, style: .time).font(.caption).foregroundStyle(.secondary)
+            if !model.drinks.isEmpty || model.hasActiveNight {
+                Section("Tonight's drinks") {
+                    if model.drinks.isEmpty { Text("No drinks yet").foregroundStyle(.secondary).nightRow() }
+                    ForEach(model.drinks) { d in
+                        HStack {
+                            VStack(alignment: .leading) {
+                                Text(d.name)
+                                Text(d.time, style: .time).font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            if d.flag == .unsure { Pill(text: "Unsure") }
+                            if d.flag == .lowConfidence { Pill(text: "Low confidence") }
+                            Text(String(format: "%.0f g", d.grams)).foregroundStyle(Theme.cyan)
                         }
-                        Spacer()
-                        if d.flag == .unsure { Pill(text: "Unsure") }
-                        if d.flag == .lowConfidence { Pill(text: "Low confidence") }
-                        Text(String(format: "%.0f g", d.grams)).foregroundStyle(Theme.cyan)
+                        .nightRow()
                     }
-                    .nightRow()
                 }
             }
-            Section("Party") {
-                NavigationLink("Party circle") { PartyView(circle: model.circle).environmentObject(model) }
-                    .accessibilityIdentifier("partyLink")
-                    .nightRow()
-            }
-            Section("Tonight") {
-                if model.hasActiveNight {
-                    Button("End the night", role: .destructive) { confirmEnd = true }
-                        .accessibilityIdentifier("endNightButton")
-                        .nightRow()
+            if model.hasActiveNight || model.canCheckIn || model.checkedInAt != nil {
+                Section("Tonight") {
+                    if model.hasActiveNight {
+                        Button("End the night", role: .destructive) { confirmEnd = true }
+                            .accessibilityIdentifier("endNightButton")
+                            .nightRow()
+                    }
+                    if model.canCheckIn {
+                        Button("I'm home safe") { Task { await model.checkIn() } }
+                            .buttonStyle(GhostButtonStyle(color: Theme.lime))
+                            .plainRow()
+                            .accessibilityIdentifier("checkInButton")
+                    } else if model.checkedInAt != nil {
+                        Label("Checked in: home safe", systemImage: "checkmark.circle.fill").foregroundStyle(Theme.lime)
+                            .accessibilityIdentifier("checkedInLabel")
+                            .nightRow()
+                    }
                 }
-                if model.canCheckIn {
-                    Button("I'm home safe") { Task { await model.checkIn() } }
-                        .buttonStyle(GhostButtonStyle(color: Theme.lime))
-                        .plainRow()
-                        .accessibilityIdentifier("checkInButton")
-                } else if model.checkedInAt != nil {
-                    Label("Checked in: home safe", systemImage: "checkmark.circle.fill").foregroundStyle(Theme.lime)
-                        .accessibilityIdentifier("checkedInLabel")
-                        .nightRow()
-                }
-            }
-            Section("You and friends") {
-                NavigationLink("Friends") { FriendsView(friends: model.friends).environmentObject(model) }
-                    .accessibilityIdentifier("friendsLink")
-                    .nightRow()
-                NavigationLink("My profile") { ProfileView().environmentObject(model) }
-                    .accessibilityIdentifier("profileLink")
-                    .nightRow()
             }
         }
         .nightScreen()
         .navigationTitle("PartyNotes")
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                NavigationLink { SettingsView().environmentObject(model) } label: { Image(systemName: "gearshape") }
-                    .accessibilityIdentifier("settingsLink")
-            }
-        }
         .sheet(isPresented: $showLog) { LogDrinkView() }
         .sheet(isPresented: $showStart) { StartNightView(circle: model.circle) }
         .confirmationDialog("End the night?", isPresented: $confirmEnd, titleVisibility: .visible) {
@@ -144,4 +136,11 @@ struct HomeView: View {
         let minutes = Int((e.hoursUntilZero * 60).rounded(.up))
         return "About \(minutes / 60) h \(minutes % 60) min to zero"
     }
+}
+
+/// Lets one Button pick between two button styles.
+struct AnyButtonStyle: ButtonStyle {
+    private let make: (Configuration) -> AnyView
+    init<S: ButtonStyle>(_ style: S) { make = { AnyView(style.makeBody(configuration: $0)) } }
+    func makeBody(configuration: Configuration) -> some View { make(configuration) }
 }

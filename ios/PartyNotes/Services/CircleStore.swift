@@ -17,7 +17,7 @@ struct FirestoreCircleStore {
         let snap = try await db.collection("circles").document(id).getDocument()
         guard let d = snap.data(), let creator = d["creatorUid"] as? String,
               let created = (d["createdAt"] as? Timestamp)?.dateValue() else { return nil }
-        return CircleInfo(id: id, creatorUid: creator, createdAt: created)
+        return CircleInfo(id: id, creatorUid: creator, createdAt: created, name: d["name"] as? String)
     }
 
     func writeProfileName(uid: String, displayName: String) async throws {

@@ -2,13 +2,16 @@ import SwiftUI
 import BACKit
 import FriendsKit
 import NightKit
+import TrophyKit
 
-/// Your own profile page: past nights with the highest level, drinks, grams and the parties each
-/// night was shared with. Built from your own data. Friends see only a smaller summary of it.
+/// The Profile tab: your name and username, your level right now, your trophies, and past nights with
+/// the highest level, drinks, grams and the parties each night was shared with. Built from your own data.
+/// Friends see only a smaller summary of it plus your trophies. The gear opens Settings.
 struct ProfileView: View {
     @EnvironmentObject var model: AppModel
     @State private var nights: [OwnNightEntry] = []
     @State private var visible: Set<String> = []   // nights friends can currently see
+    @State private var circleNames: [String: String] = [:]   // party code -> its name
     @State private var loaded = false
     @State private var error: String?
 
@@ -19,9 +22,18 @@ struct ProfileView: View {
                     Text(model.account.displayName).font(.title2.weight(.bold))
                     Text("@\(model.account.username ?? "")").foregroundStyle(.secondary)
                         .accessibilityIdentifier("profileUsername")
+                    if let e = model.estimate {
+                        HStack(spacing: 6) {
+                            Text("Right now:").foregroundStyle(.secondary)
+                            Text(MemberText.level(e.label)).fontWeight(.semibold).foregroundStyle(Theme.color(for: e.label))
+                                .accessibilityIdentifier("profileLevel")
+                        }
+                        .padding(.top, 4)
+                    }
                 }
                 .nightRow()
             }
+            TrophiesSection(uid: model.uid)
             Section {
                 if let error { Text(error).foregroundStyle(Theme.danger).font(.footnote).nightRow() }
                 else if loaded && nights.isEmpty { Text("No nights yet").foregroundStyle(.secondary).nightRow() }
@@ -38,7 +50,7 @@ struct ProfileView: View {
                             .font(.caption).foregroundStyle(.secondary)
                         HStack(spacing: 6) {
                             if n.endedAt == nil { Pill(text: "Tonight", color: Theme.cyan) }
-                            if !n.circleIds.isEmpty { Pill(text: "Party " + n.circleIds.joined(separator: ", "), color: Theme.violet) }
+                            ForEach(n.circleIds, id: \.self) { Pill(text: circleNames[$0] ?? "A party circle", color: Theme.violet) }
                             if visible.contains(n.id) { Pill(text: "Friends can see", color: Theme.lime) }
                         }
                     }
@@ -54,7 +66,13 @@ struct ProfileView: View {
             }
         }
         .nightScreen()
-        .navigationTitle("My profile")
+        .navigationTitle("Profile")
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                NavigationLink { SettingsView().environmentObject(model) } label: { Image(systemName: "gearshape") }
+                    .accessibilityIdentifier("settingsLink")
+            }
+        }
         .task { await load() }
     }
 
@@ -63,8 +81,20 @@ struct ProfileView: View {
             let store = FriendsStore()
             nights = try await store.ownNights(me: model.uid)
             visible = try await store.historyIds(uid: model.uid)
+            await loadCircleNames()
             loaded = true
         } catch { self.error = "Could not load your nights: \(error.localizedDescription)"; loaded = true }
+    }
+
+    /// Names, not codes. The party you are in is already loaded; for others a read works only while you are
+    /// still a member, so a party you left shows a generic label (the rules do not let you read it).
+    private func loadCircleNames() async {
+        let store = FirestoreCircleStore()
+        for id in Set(nights.flatMap(\.circleIds)) {
+            if let info = model.circle.info, info.id == id { circleNames[id] = info.displayName; continue }
+            if let c = try? await store.loadCircle(id) { circleNames[id] = c.displayName }
+            else { circleNames[id] = "A party you left" }
+        }
     }
 
     private func hide(_ id: String) async {

@@ -5,6 +5,7 @@ import BACKit
 import NightKit
 import AnalysisKit
 import FriendsKit
+import TrophyKit
 
 /// Drives the single-user screens. All BAC math is BACKit (via NightTracker);
 /// all time comes from the injected Clock.
@@ -46,6 +47,8 @@ final class AppModel: ObservableObject {
         self.clock = clock
         self.circle = CircleModel(uid: uid, store: circleStore, clock: clock, sharer: self)
         self.friends = FriendsModel(uid: uid, circle: circle)
+        // Circle creation and joining use the account's display name (no separate name field any more).
+        if !account.displayName.isEmpty { circle.displayName = account.displayName }
     }
 
     // MARK: launch / refresh
@@ -84,6 +87,7 @@ final class AppModel: ObservableObject {
         if tracker.night != before {
             await syncNight()   // writes endedAt = last + 6 h on the source and every mirror
         }
+        await awardCircleTrophies()
     }
 
     // MARK: onboarding
@@ -257,13 +261,41 @@ final class AppModel: ObservableObject {
     /// The rules accept a summary only for an ended night, checked after the batch.
     private func syncNight() async {
         guard let src = source() else { return }
-        do { try await store.commit(NightSync.nightWrites(src) + summaryWrites(for: src, drinks: drinks)) }
+        let trophies = await personalTrophyWrites(for: src)
+        do { try await store.commit(NightSync.nightWrites(src) + summaryWrites(for: src, drinks: drinks) + trophies) }
         catch { errorMessage = "Could not save the night: \(error.localizedDescription)" }
     }
 
     private func summaryWrites(for src: NightSource, drinks: [LoggedDrink]) -> [FirestoreWrite] {
         guard let ended = src.endedAt, let peak = peak(of: drinks.map { SummaryDrink(time: $0.time, grams: $0.grams) }) else { return [] }
         return [NightSummaries.historyWrite(uid: uid, nightId: src.id, startedAt: src.startedAt, endedAt: ended, peak: peak)]
+    }
+
+    /// The four personal trophies, in the same batch as the end-of-night write. Existing awards are read
+    /// first and skipped, so a later write to an ended night (check-in) cannot repeat a create.
+    /// If that read fails, no trophy is written this time.
+    private func personalTrophyWrites(for src: NightSource) async -> [FirestoreWrite] {
+        guard let ended = src.endedAt, let reason = src.endReason,
+              let peak = peak(of: drinks.map { SummaryDrink(time: $0.time, grams: $0.grams) }),
+              let existing = try? await FriendsStore().trophyAwardIds(uid: uid) else { return [] }
+        let won = Trophies.personal(PersonalNight(startedAt: src.startedAt, endedAt: ended, endReason: reason, peak: peak,
+                                                  alcoholicDrinkCount: drinks.filter { $0.grams > 0 }.count),
+                                    timeZone: .current)
+        return Trophies.awardWrites(uid: uid, nightId: src.id, trophies: won, existingAwardIds: existing)
+    }
+
+    private var circleTrophiesDone: Set<String> = []   // night ids already evaluated on this device
+
+    /// Circle trophies, once the circle has ended: this device writes only its own (CONTRACTS "Stretch 1b").
+    private func awardCircleTrophies() async {
+        guard let result = circle.circleTrophies(), !circleTrophiesDone.contains(result.nightId) else { return }
+        do {
+            let fs = FriendsStore()
+            let writes = Trophies.awardWrites(uid: uid, nightId: result.nightId, trophies: result.trophies,
+                                              existingAwardIds: try await fs.trophyAwardIds(uid: uid))
+            if !writes.isEmpty { try await fs.commit(writes) }
+            circleTrophiesDone.insert(result.nightId)
+        } catch { /* try again on the next refresh */ }
     }
 
     /// Highest level a night reached, from the saved profile. Nil until onboarding is done.

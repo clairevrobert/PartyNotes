@@ -33,9 +33,13 @@ public struct CircleInfo: Equatable {
     public var id: String
     public var creatorUid: String
     public var createdAt: Date
-    public init(id: String, creatorUid: String, createdAt: Date) {
-        self.id = id; self.creatorUid = creatorUid; self.createdAt = createdAt
+    /// Stretch 1b. Nil for circles created before names existed.
+    public var name: String?
+    public init(id: String, creatorUid: String, createdAt: Date, name: String? = nil) {
+        self.id = id; self.creatorUid = creatorUid; self.createdAt = createdAt; self.name = name
     }
+    /// What screens show: the name, or "Party <code>" for an older circle.
+    public var displayName: String { name ?? "Party \(id)" }
 }
 
 /// A member's most recent night in one circle (from the mirror).
@@ -91,6 +95,20 @@ public struct NightSource: Equatable {
     }
 }
 
+/// Circle names (CONTRACTS section 3 "Stretch 1b"): 1 to 40 characters, never blank.
+public enum CircleNaming {
+    public static let maxLength = 40
+
+    /// A custom name trimmed and cut to 40 characters, or "<creator>’s Party Circle" when it is blank.
+    public static func resolve(custom: String?, creatorName: String) -> String {
+        let trimmed = (custom ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isEmpty { return String(trimmed.prefix(maxLength)) }
+        let creator = creatorName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let base = creator.isEmpty ? "Party Circle" : "\(creator)’s Party Circle"
+        return String(base.prefix(maxLength))
+    }
+}
+
 public enum CircleRules {
     public static let codeLength = 8
     /// 33 characters: no 0, O, I (Claire, Dec 1, 2026; CONTRACTS section 3 lists the old set).
@@ -118,9 +136,11 @@ public enum CircleRules {
     }
 
     /// circles/{code} plus the creator's members/{uid}, to be committed as one batch.
-    public static func create(code: String, creatorUid: String, displayName: String) -> [FirestoreWrite] {
+    public static func create(code: String, creatorUid: String, displayName: String,
+                              name: String? = nil) -> [FirestoreWrite] {
         [FirestoreWrite(path: "circles/\(code)", op: .create,
-                        fields: ["creatorUid": .string(creatorUid), "createdAt": .serverTimestamp]),
+                        fields: ["creatorUid": .string(creatorUid), "createdAt": .serverTimestamp,
+                                 "name": .string(CircleNaming.resolve(custom: name, creatorName: displayName))]),
          FirestoreWrite(path: "circles/\(code)/members/\(creatorUid)", op: .create,
                         fields: ["displayName": .string(displayName), "joinedAt": .serverTimestamp])]
     }

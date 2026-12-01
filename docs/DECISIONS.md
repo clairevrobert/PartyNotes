@@ -67,3 +67,20 @@ Claire chose a dark nightlife look with neon accents (pink, violet, cyan), like 
 - Friends see a summary only (date, start and end time, highest level), never weight, sex, BAC numbers or drinks. Published only after a night ends; past nights backfilled on first open; owner can delete a summary. Option rejected: live "currently drunk" level, and friends reading `private/profile` (kept owner-only after Claire confirmed she meant the summary).
 - Invites: any circle member can invite a friend; the friend joins with the existing join rule.
 - Claire asked the agent to apply Revision 2 to CONTRACTS.md (new "Stretch 1" subsection, section 5, section 6 wording). Agent additions inside it, for Claire to confirm: the rules require the source night to have `endedAt` set before a summary can be written (test S1-20), and the owner may update a summary.
+
+## 2026-12-01 Drinks only after Start the Night (Claire)
+- Options: (a) disable all logging until a night is started; (b) gate only alcoholic drinks and keep the "Start tonight?" prompt for water; (c) keep the contract and only reorder buttons. Chose (a).
+- Supersedes the earlier choice (zero-gram drinks entry above) that water with no active night starts a night. Reason: one clear rule, Start the Night first.
+- CONTRACTS section 3 "Logging a drink with no active night" rewritten at Claire's request. SingleUserFlowUITests changes only its flow (tap startNightButton and confirmStartNight before logButton).
+- Trophies: an earned trophy shows how many times it was earned ("Name x3"). Goldilocks = the night's highest level is exactly Drunk, nothing higher. Trophy logic lives in a new local package ios/TrophyKit.
+
+## 2026-12-01 Trophy rules and circle names (Claire)
+- The Untouched Liver: anyone who logged no alcohol. No minimum number of logged drinks (water or nothing at all still counts).
+- BAC trophies (Buzzing for Joy, Goldilocks) depend only on the night's highest BAC level, not on how many drinks. Goldilocks = highest level exactly Drunk.
+- Cinderella: anyone who taps out (button) before midnight.
+- Invites show the circle name. Circle name stays create-only and friends read trophies (recommended set kept).
+- Cloud Function awarding: not decided yet. Claire first asked whether the app has Cloud Functions (only analyzeDrink and ping).
+
+## 2026-12-01 Circle name is required on new circles (Claire)
+- Options: keep `name` optional in the rules (existing circle-create test unchanged) vs require it (agent edits that test). Chose: require it.
+- Test change, data shape only: firestore.test.mjs lines 106, 110, 111, 112 each gained `name`. Line 106 is an allow; 110 to 112 are denies that would otherwise fail for the missing name instead of their own reason (wrong creator, backdated createdAt, signed out). No assertion changed.

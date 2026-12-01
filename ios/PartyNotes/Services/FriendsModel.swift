@@ -23,6 +23,9 @@ final class FriendsModel: ObservableObject {
 
     init(uid: String, circle: CircleModel) { self.uid = uid; self.circle = circle }
 
+    /// Forget the last result and message when the person leaves the screen they belong to.
+    func clearTransient() { message = nil; searchResult = .none }
+
     func refresh() async {
         do {
             let friendIds = try await store.friendUids(me: uid)
@@ -33,7 +36,7 @@ final class FriendsModel: ObservableObject {
             var list: [InviteInfo] = []
             for row in inviteRows {
                 let name = (try? await store.person(uid: row.fromUid))??.displayName ?? "A friend"
-                list.append(InviteInfo(circleId: row.circleId, fromUid: row.fromUid, fromName: name))
+                list.append(InviteInfo(circleId: row.circleId, fromUid: row.fromUid, fromName: name, circleName: row.circleName))
             }
             invites = list
         } catch { message = "Could not load friends: \(error.localizedDescription)" }
@@ -82,7 +85,8 @@ final class FriendsModel: ObservableObject {
     /// Any party member can invite a friend while the party is under 3 days old.
     func invite(_ person: Person, circleId: String) async {
         do {
-            try await store.commit([Invites.inviteWrite(from: uid, to: person.uid, circleId: circleId)])
+            try await store.commit([Invites.inviteWrite(from: uid, to: person.uid, circleId: circleId,
+                                                        circleName: circle.info?.id == circleId ? circle.info?.name : nil)])
             message = "Invited \(person.displayName)."
         } catch {
             message = BatchWriter.isPermissionDenied(error)

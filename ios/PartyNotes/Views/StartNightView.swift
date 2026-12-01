@@ -27,7 +27,7 @@ struct StartNightView: View {
                 }
                 if eligible, let info = circle.info {
                     Section("Share with") {
-                        Toggle("Party \(info.id)", isOn: $share).accessibilityIdentifier("shareToggle").nightRow()
+                        Toggle(info.displayName, isOn: $share).accessibilityIdentifier("shareToggle").nightRow()
                     }
                 } else if circle.state == .active {
                     Section { Text("This party can't take a night that started at that time.").font(.footnote).nightRow() }

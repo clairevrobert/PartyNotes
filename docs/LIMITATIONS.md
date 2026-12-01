@@ -27,6 +27,14 @@
     typical size of your drinks and sees how high you got could still make a rough guess at
     your weight. That is covered by the same accepted inference limit as above.
   - Unfriending removes a friend's access to all your summaries at once.
+- **Stretch 1b (circle names and trophies), everything new that others can read:**
+  - A circle's `name`: its members only (like the rest of the circle). An invite also carries the
+    circle name (the recipient and sender read it), so a friend sees the name before joining.
+  - `users/{uid}/trophies/{nightId_trophyId}`: you, and each of your friends: which trophy, which night
+    (its id) and when it was awarded. Nothing else: no BAC number, grams, drinks, circle code, weight, sex or
+    email. A trophy still says something: "The Untouched Liver" says you did not drink that night, and
+    "The Heavyweight Champion" says you drank the most in a circle. You can delete a trophy to hide it.
+    Unfriending removes a friend's access to all of them. The same accepted inference limit applies.
 - Email and password only: there is no password reset and no email verification, so a lost
   password is a lost account, and anyone can sign up with someone else's email address (that
   address is not shown to anyone). Old anonymous accounts are not supported any more.
@@ -43,6 +51,16 @@
 - Friends: that `peakLabel` is true (rules check only the key names, that it is one of the 7
   labels, and that the source night has ended), that a friend list is complete, and how many
   friend requests or invites someone sends (no rate limit; blocking is out of scope).
+- Trophies: rules check the keys, the nine trophy ids, the id (`nightId_trophyId`), the server time and
+  that the night has ended. They cannot check that a trophy is true. Anyone with a modified app could award
+  themselves any trophy for any ended night of their own, the same limit as `peakLabel`.
+- Circle trophies (Hydro Homie, Heavyweight, Speedrunner, Early Checkout, Last Call Legend) are awarded by each
+  member's own phone once the circle has ended, from the mirrors that phone can read. A member who never
+  reopens the app after the circle ends does not get them. Mirrors a person could not write (after the
+  3-day cap) or members who left are not counted. A circle that ends only by the 3-day cap while someone's
+  night is still open cannot award that person (the rules need an ended night); the app retries each refresh.
+- Trophies for a night that ended before Stretch 1b are not awarded, and Cinderella uses the phone's time
+  zone at the moment the night is evaluated.
 - Friends: friend requests, friendships and invites have no key allowlist, so a person could
   put extra text fields in a document they create. Only the two people involved can read them.
 - Usernames: a renamed or deleted username is free at once, so someone else can take it.
