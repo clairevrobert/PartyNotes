@@ -17,20 +17,28 @@ final class AppModel: ObservableObject {
     @Published private(set) var drinks: [LoggedDrink] = []
     @Published private(set) var isEnded = false
     @Published var errorMessage: String?
+    @Published private(set) var circleIds: [String] = []
+    @Published private(set) var checkedInAt: Date?
+    /// The one party circle (core tier). Nil until `init` finishes.
+    private(set) var circle: CircleModel!
 
     /// Chosen by the `-replayDir <path>` launch flag; otherwise the live function is used.
     let analyzerMode = AnalyzerMode.from(arguments: ProcessInfo.processInfo.arguments)
 
     private let store: PartyStore
+    let uid: String
     private let clock: Clock
     private var profile: Profile?
     private var tracker: NightTracker?
     private var nightId: String?
     private var timer: Timer?
 
-    init(store: PartyStore, clock: Clock = SystemClock()) {
+    init(store: PartyStore, uid: String, circleStore: FirestoreCircleStore = FirestoreCircleStore(),
+         clock: Clock = SystemClock()) {
         self.store = store
+        self.uid = uid
         self.clock = clock
+        self.circle = CircleModel(uid: uid, store: circleStore, clock: clock, sharer: self)
     }
 
     // MARK: launch / refresh
@@ -41,6 +49,8 @@ final class AppModel: ObservableObject {
             profile = p
             if let latest = try await store.loadLatestNight() {
                 nightId = latest.id
+                circleIds = latest.circleIds
+                checkedInAt = latest.checkedInAt
                 drinks = latest.drinks
                 tracker = makeTracker(p, night: latest.night, drinks: latest.drinks)
             } else {
@@ -49,6 +59,7 @@ final class AppModel: ObservableObject {
             phase = .home
             await refresh()
             startTimer()
+            await circle.start()
         } catch {
             errorMessage = "Could not load your data: \(error.localizedDescription)"
             phase = .onboarding
@@ -61,8 +72,8 @@ final class AppModel: ObservableObject {
         let before = tracker.night
         tracker.evaluateInactivity()
         publish(from: tracker)
-        if tracker.night != before, let id = nightId, let n = tracker.night {
-            await persistNight(id: id, night: n)   // writes endedAt = last + 6 h
+        if tracker.night != before {
+            await syncNight()   // writes endedAt = last + 6 h on the source and every mirror
         }
     }
 
@@ -92,18 +103,62 @@ final class AppModel: ObservableObject {
 
     var hasActiveNight: Bool { tracker?.isActive ?? false }
 
-    func startNight(hoursAgo: Double = 0) async {
+    /// Starts a night. `share` lists the circles the user picked on the Start Night sheet;
+    /// a night is never shared with a circle on its own (CONTRACTS section 3).
+    func startNight(hoursAgo: Double = 0, share: [CircleInfo] = []) async {
         guard let tracker else { return }
         do {
             try tracker.startNight(startedAt: clock.now.addingTimeInterval(-hoursAgo * 3600))
-            let id = UUID().uuidString
-            nightId = id
+            nightId = UUID().uuidString
             drinks = []
+            circleIds = []
+            checkedInAt = nil
             publish(from: tracker)
-            if let n = tracker.night { await persistNight(id: id, night: n) }
+            await syncNight()
+            for c in share { try await shareActiveNight(with: c, circleEnded: circle.isEnded) }
         } catch {
             errorMessage = "Could not start the night: \(describe(error))"
         }
+    }
+
+    /// End the Night: ends it in every circle (source and mirrors in one batch).
+    func endNight() async {
+        guard let tracker else { return }
+        do {
+            try tracker.endNight()
+            publish(from: tracker)
+            await syncNight()
+        } catch { errorMessage = "Could not end the night: \(describe(error))" }
+    }
+
+    /// Home-safe check-in. It counts as activity while the night is open; after the night
+    /// has ended it only sets checkedInAt.
+    func checkIn() async {
+        guard let tracker, nightId != nil else { return }
+        tracker.evaluateInactivity()
+        if tracker.isActive { try? tracker.recordActivity() }
+        checkedInAt = clock.now
+        publish(from: tracker)
+        await syncNight()
+    }
+
+    var canCheckIn: Bool { night != nil && checkedInAt == nil }
+
+    /// Share the active night with a circle: circleIds gets the code, a mirror night and all
+    /// its drinks are created. Throws if the sharing guards fail.
+    func shareActiveNight(with circle: CircleInfo, circleEnded: Bool) async throws {
+        guard let src = source(), tracker?.isActive == true else { throw NightError.noActiveNight }
+        let (updated, writes) = try NightSync.attach(src, drinks: drinks.map(record), to: circle,
+                                                     ended: circleEnded, now: clock.now)
+        try await store.commit(writes)
+        circleIds = updated.circleIds
+    }
+
+    /// The device stops writing mirrors to a circle it was removed from or left.
+    func detach(circleId: String) async {
+        guard circleIds.contains(circleId) else { return }
+        circleIds.removeAll { $0 == circleId }
+        await syncNight()
     }
 
     /// Logs a manually entered drink. If there is no active night, the caller asks "Start tonight?" first.
@@ -126,7 +181,7 @@ final class AppModel: ObservableObject {
     /// A zero-gram drink (non-alcoholic) is recorded on the night without touching the BAC
     /// tracker, which rejects non-positive grams. Callers start a night first if none is active.
     func logDraft(_ draft: DrinkDraft, hoursAgo: Double = 0) async -> Bool {
-        guard let tracker, let id = nightId else { return false }
+        guard let tracker, nightId != nil else { return false }
         let time = clock.now.addingTimeInterval(-hoursAgo * 3600)
         if draft.grams > 0 {
             do {
@@ -145,8 +200,7 @@ final class AppModel: ObservableObject {
         drinks.append(drink)
         publish(from: tracker)
         do {
-            try await store.saveDrink(nightId: id, drink: drink)
-            if draft.grams > 0, let n = tracker.night { try await store.saveNight(id: id, night: n, snapshot: snapshot()) }
+            if let src = source() { try await store.commit(NightSync.addDrink(record(drink), to: src)) }
             errorMessage = nil
         } catch {
             errorMessage = "Drink logged here but not saved: \(error.localizedDescription)"
@@ -176,10 +230,23 @@ final class AppModel: ObservableObject {
         estimate = try? tracker.estimate()
     }
 
-    private func snapshot() -> (bac: Double, asOf: Date) { (estimate?.bac ?? 0, clock.now) }
+    /// The owner's night as NightKit sees it. Snapshot = the BACKit estimate as of now.
+    private func source() -> NightSource? {
+        guard let n = tracker?.night, let id = nightId else { return nil }
+        return NightSource(id: id, ownerUid: uid, startedAt: n.startedAt, lastActivityAt: n.lastActivityAt,
+                           endedAt: n.endedAt, endReason: n.endReason, checkedInAt: checkedInAt,
+                           circleIds: circleIds, snapshotBAC: estimate?.bac ?? 0, snapshotAsOf: clock.now)
+    }
 
-    private func persistNight(id: String, night: Night) async {
-        do { try await store.saveNight(id: id, night: night, snapshot: snapshot()) }
+    private func record(_ d: LoggedDrink) -> DrinkRecord {
+        DrinkRecord(id: d.id, time: d.time, name: d.name, drinkType: d.drinkType, sizeMl: d.sizeMl,
+                    abvPercent: d.abvPercent, flag: d.flag.rawValue, photoPath: nil,
+                    gramsBasis: d.gramsBasis.rawValue, grams: d.grams)
+    }
+
+    private func syncNight() async {
+        guard let src = source() else { return }
+        do { try await store.commit(NightSync.nightWrites(src)) }
         catch { errorMessage = "Could not save the night: \(error.localizedDescription)" }
     }
 
@@ -196,4 +263,8 @@ final class AppModel: ObservableObject {
         case nil: return error.localizedDescription
         }
     }
+}
+
+extension AppModel: NightSharing {
+    var activeNightStartedAt: Date? { hasActiveNight ? night?.startedAt : nil }
 }

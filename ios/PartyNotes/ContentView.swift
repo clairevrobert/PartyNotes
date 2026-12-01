@@ -33,7 +33,7 @@ struct ContentView: View {
         #endif
         do {
             let user = try await Auth.auth().signInAnonymously().user
-            let m = AppModel(store: FirestorePartyStore(uid: user.uid))
+            let m = AppModel(store: FirestorePartyStore(uid: user.uid), uid: user.uid)
             model = m
             await m.load()
         } catch {
