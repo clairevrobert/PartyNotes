@@ -66,7 +66,7 @@ final class ServingPlannerTests: XCTestCase {
     func testPackVolumeIsCountTimesOneContainer() {
         let d = drink(size: 354.88, container: .pack, packCount: 6)
         XCTAssertEqual(ServingPlanner.volumeDrunkMl(for: d, answer: .containers(2)) ?? -1, 709.76, accuracy: 0.001)
-        XCTAssertEqual(ServingPlanner.volumeDrunkMl(for: d, answer: .containers(6)) ?? -1, 1064.64, accuracy: 0.001)
+        XCTAssertEqual(ServingPlanner.volumeDrunkMl(for: d, answer: .containers(6)) ?? -1, 2129.28, accuracy: 0.001)
     }
 
     func testPackRejectsAnswersThatWouldLogTheWholePackOrBadCounts() {
