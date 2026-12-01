@@ -1,0 +1,70 @@
+rules_version = '2';
+// TEMPORARY, Phase 4 only (Claire chose option B). Used by scripts/run_sync_check.sh and
+// the demo emulator. NOT the final rules: firebase/firestore.rules stays deny-all until
+// Phase 5, which writes the full rules and the check F tests.
+// Follows docs/CONTRACTS.md section 3 "Access rules" for the core tier.
+service cloud.firestore {
+  match /databases/{db}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function circlePath(c) { return /databases/$(db)/documents/circles/$(c); }
+    function isMember(c, uid) { return exists(/databases/$(db)/documents/circles/$(c)/members/$(uid)); }
+    function isCreator(c) { return get(circlePath(c)).data.creatorUid == me(); }
+    function circleYoung(created) { return request.time < created + duration.value(3, 'd'); }
+    function nightStartOk(created, started) { return started >= created - duration.value(12, 'h'); }
+
+    // Public profile: any signed-in user reads, owner writes. Everything under it
+    // (private/profile, nights, drinks) is owner only.
+    match /users/{uid} {
+      allow read: if signedIn();
+      allow write: if signedIn() && me() == uid;
+      match /{document=**} {
+        allow read, write: if signedIn() && me() == uid;
+      }
+    }
+
+    match /circles/{c} {
+      allow read: if signedIn() && isMember(c, me());
+      allow create: if signedIn()
+                    && request.resource.data.creatorUid == me()
+                    && request.resource.data.createdAt == request.time;
+
+      match /members/{uid} {
+        allow read: if signedIn() && isMember(c, me());
+        // Join: self, circle exists, not removed, under 3 days old. existsAfter/getAfter
+        // so the creator's circle + member docs can be one batch.
+        allow create: if signedIn() && me() == uid
+                      && existsAfter(circlePath(c))
+                      && !exists(/databases/$(db)/documents/circles/$(c)/removed/$(uid))
+                      && circleYoung(getAfter(circlePath(c)).data.createdAt);
+        allow delete: if signedIn() && (me() == uid || isCreator(c));
+      }
+
+      match /removed/{uid} {
+        allow read, write: if signedIn() && isCreator(c);
+      }
+
+      match /nights/{n} {
+        allow read: if signedIn() && isMember(c, me());
+        allow create, update: if signedIn()
+                              && request.resource.data.ownerUid == me()
+                              && isMember(c, me())
+                              && circleYoung(get(circlePath(c)).data.createdAt)
+                              && nightStartOk(get(circlePath(c)).data.createdAt, request.resource.data.startedAt);
+        allow delete: if signedIn() && resource.data.ownerUid == me();
+
+        match /drinks/{d} {
+          allow read: if signedIn() && isMember(c, me());
+          allow create: if signedIn() && isMember(c, me())
+                        && get(/databases/$(db)/documents/circles/$(c)/nights/$(n)).data.ownerUid == me()
+                        && request.resource.data.time <= request.time + duration.value(5, 'm')
+                        && request.resource.data.time >= request.time - duration.value(6, 'h')
+                        && request.resource.data.time >= get(/databases/$(db)/documents/circles/$(c)/nights/$(n)).data.startedAt;
+          allow update, delete: if signedIn() && isMember(c, me())
+                        && get(/databases/$(db)/documents/circles/$(c)/nights/$(n)).data.ownerUid == me();
+        }
+      }
+    }
+  }
+}
