@@ -1,11 +1,13 @@
 import XCTest
 
-/// Phase 2 smoke test against the local emulators (Auth 9099, Firestore 8080 must be running).
+/// Phase 2 smoke test against the local emulators (Auth 9099, Firestore 8080 by default).
 /// The -uiTestFreshUser flag signs out first, so each run starts at onboarding.
 final class SingleUserFlowUITests: XCTestCase {
     func testOnboardLogDrinkAndLabelFalls() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["-uiTestFreshUser"]
+        // The two port flags let scripts/run_ui_tests.sh use an isolated emulator; a plain Xcode run
+        // without them still uses 9099 and 8080 as before.
+        app.launchArguments = ["-uiTestFreshUser"] + TestEmulator.portArguments
         app.launch()
 
         // Onboarding: Continue is disabled until the weight is a positive number.
@@ -39,5 +41,14 @@ final class SingleUserFlowUITests: XCTestCase {
                                   evaluatedWith: app.staticTexts["timeToZero"])
         wait(for: [changed], timeout: 100)
         print("UITEST time-to-zero later: \(app.staticTexts["timeToZero"].label)")
+    }
+}
+
+/// Set by scripts/run_ui_tests.sh (PN_EMULATOR_AUTH_PORT and PN_EMULATOR_FIRESTORE_PORT).
+enum TestEmulator {
+    static var portArguments: [String] {
+        let env = ProcessInfo.processInfo.environment
+        guard let a = env["PN_EMULATOR_AUTH_PORT"], let f = env["PN_EMULATOR_FIRESTORE_PORT"] else { return [] }
+        return ["-emulatorAuthPort", a, "-emulatorFirestorePort", f]
     }
 }
