@@ -25,6 +25,12 @@ struct ContentView: View {
 
     private func signIn() async {
         guard model == nil else { return }
+        #if DEBUG
+        // UI tests pass this flag so each run starts as a brand-new emulator user.
+        if ProcessInfo.processInfo.arguments.contains("-uiTestFreshUser") {
+            try? Auth.auth().signOut()
+        }
+        #endif
         do {
             let user = try await Auth.auth().signInAnonymously().user
             let m = AppModel(store: FirestorePartyStore(uid: user.uid))

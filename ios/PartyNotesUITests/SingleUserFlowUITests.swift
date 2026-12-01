@@ -1,0 +1,43 @@
+import XCTest
+
+/// Phase 2 smoke test against the local emulators (Auth 9099, Firestore 8080 must be running).
+/// The -uiTestFreshUser flag signs out first, so each run starts at onboarding.
+final class SingleUserFlowUITests: XCTestCase {
+    func testOnboardLogDrinkAndLabelFalls() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTestFreshUser"]
+        app.launch()
+
+        // Onboarding: Continue is disabled until the weight is a positive number.
+        let weight = app.textFields["weightField"]
+        XCTAssertTrue(weight.waitForExistence(timeout: 30))
+        let cont = app.buttons["continueButton"]
+        weight.tap(); weight.typeText("0")
+        XCTAssertFalse(cont.isEnabled, "zero weight must be rejected")
+        weight.typeText(XCUIKeyboardKey.delete.rawValue)
+        weight.typeText("180")
+        XCTAssertTrue(cont.isEnabled)
+        cont.tap()
+
+        // Home: log one standard drink, starting tonight.
+        let logButton = app.buttons["logButton"]
+        XCTAssertTrue(logButton.waitForExistence(timeout: 30))
+        logButton.tap()
+        app.buttons["logStandardButton"].tap()
+        let start = app.buttons["Start tonight"]
+        XCTAssertTrue(start.waitForExistence(timeout: 10))
+        start.tap()
+
+        let zero = app.staticTexts["timeToZero"]
+        XCTAssertTrue(zero.waitForExistence(timeout: 15))
+        let first = zero.label
+        print("UITEST time-to-zero at log: \(first)")
+        XCTAssertEqual(app.staticTexts["levelLabel"].label, "Buzzed")
+
+        // No new input: the 30 s timer must make time-to-zero shrink (wait up to 100 s).
+        let changed = expectation(for: NSPredicate(format: "label != %@", first),
+                                  evaluatedWith: app.staticTexts["timeToZero"])
+        wait(for: [changed], timeout: 100)
+        print("UITEST time-to-zero later: \(app.staticTexts["timeToZero"].label)")
+    }
+}
