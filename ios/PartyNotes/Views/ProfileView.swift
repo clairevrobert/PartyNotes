@@ -11,6 +11,7 @@ struct ProfileView: View {
     @EnvironmentObject var model: AppModel
     @State private var nights: [OwnNightEntry] = []
     @State private var visible: Set<String> = []   // nights friends can currently see
+    @State private var circleNames: [String: String] = [:]   // party code -> its name
     @State private var loaded = false
     @State private var error: String?
 
@@ -49,7 +50,7 @@ struct ProfileView: View {
                             .font(.caption).foregroundStyle(.secondary)
                         HStack(spacing: 6) {
                             if n.endedAt == nil { Pill(text: "Tonight", color: Theme.cyan) }
-                            if !n.circleIds.isEmpty { Pill(text: "Party " + n.circleIds.joined(separator: ", "), color: Theme.violet) }
+                            ForEach(n.circleIds, id: \.self) { Pill(text: circleNames[$0] ?? "A party circle", color: Theme.violet) }
                             if visible.contains(n.id) { Pill(text: "Friends can see", color: Theme.lime) }
                         }
                     }
@@ -80,8 +81,20 @@ struct ProfileView: View {
             let store = FriendsStore()
             nights = try await store.ownNights(me: model.uid)
             visible = try await store.historyIds(uid: model.uid)
+            await loadCircleNames()
             loaded = true
         } catch { self.error = "Could not load your nights: \(error.localizedDescription)"; loaded = true }
+    }
+
+    /// Names, not codes. The party you are in is already loaded; for others a read works only while you are
+    /// still a member, so a party you left shows a generic label (the rules do not let you read it).
+    private func loadCircleNames() async {
+        let store = FirestoreCircleStore()
+        for id in Set(nights.flatMap(\.circleIds)) {
+            if let info = model.circle.info, info.id == id { circleNames[id] = info.displayName; continue }
+            if let c = try? await store.loadCircle(id) { circleNames[id] = c.displayName }
+            else { circleNames[id] = "A party you left" }
+        }
     }
 
     private func hide(_ id: String) async {
