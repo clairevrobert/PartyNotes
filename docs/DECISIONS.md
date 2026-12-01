@@ -49,3 +49,7 @@
 - Tooling: @firebase/rules-unit-testing with Node, one script, isolated emulator ports. Time boundaries tested 2 s inside and 1 s beyond, since the emulator clock cannot be pinned. Storage rules tested in the emulator.
 - startedAt: keep `startedAt <= request.time` literally as in CONTRACTS, no allowance for a fast phone clock and no contract change.
 - Ended nights: add the check that a source drink cannot be created on a night with endedAt set.
+
+## 2026-12-01 Phase 5 follow-ups (Claire)
+- Accepted the agent-added 1 second tolerance in the rules (times within 1 s count as unchanged), so a Swift Date round trip cannot block writes on a night longer than 6 hours. It stays out of CONTRACTS.md; it is described in docs/LIMITATIONS.md and covered by the test labelled AGENT ADDITION. Option rejected: exact equality, which risks blocking long nights.
+- Approved editing the two stale `phase4.rules` comments in ios/ and Packages/ (comment text only).
