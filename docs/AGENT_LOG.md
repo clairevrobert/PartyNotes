@@ -59,3 +59,4 @@
 - Added by me, not in the contract: 1 s tolerance when deciding whether a time was changed (so a Swift Date round trip cannot block writes). It has its own test labelled AGENT ADDITION; Claire has not reviewed it.
 - Not done: two-simulator demo not re-run on the real rules; comments in ios/ and Packages/ still say phase4.rules (left alone); image eval still incomplete from Phase 3. Claire has not yet reviewed any of this.
 - Correction to the entry above: the 42 passing tests are 36 Firestore (13 contract items plus nearest-deny and decision cases), 3 Storage and 3 seed tests.
+- 2026-12-01 later (Phase 5): Claire saw the demo phones using the normal photo picker. scripts/launch_demo_apps.sh never passed -replayDir, so I made replay the default (PN_REPLAY=0 turns it off) and relaunched both phones; confirmed both processes got the flag. I did not tap through the replay picker myself. Commit ac1c7bd.
