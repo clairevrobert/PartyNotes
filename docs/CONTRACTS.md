@@ -244,8 +244,7 @@ cannot do for queries. Mirroring keeps each rule a single path check.
 - `endReason`: `"button"` or `"inactivity"`.
 - `gramsBasis`: `"ai"`, `"standard_default"`, or `"user"`.
 - `flag`: `"none"`, `"low_confidence"`, or `"unsure"`.
-- The party code is 8 characters from an alphabet without look-alike characters (no 0/O,
-  1/I/L), chosen at random.
+- The party code is 8 characters each from `123456789ABCDEFGHJKLMNPQRSTUVWXYZ`, chosen at random.
 
 ### Storage
 
