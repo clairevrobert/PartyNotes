@@ -46,6 +46,7 @@ final class AppModel: ObservableObject {
         self.account = account
         self.clock = clock
         self.circle = CircleModel(uid: uid, store: circleStore, clock: clock, sharer: self)
+        circle.onChange = { [weak self] in await self?.awardCircleTrophies() }
         self.friends = FriendsModel(uid: uid, circle: circle)
         // Circle creation and joining use the account's display name (no separate name field any more).
         if !account.displayName.isEmpty { circle.displayName = account.displayName }
@@ -285,17 +286,27 @@ final class AppModel: ObservableObject {
     }
 
     private var circleTrophiesDone: Set<String> = []   // night ids already evaluated on this device
+    private var circleAwarding = false
 
     /// Circle trophies, once the circle has ended: this device writes only its own (CONTRACTS "Stretch 1b").
+    /// After they are written, the ended circle is left, so People goes back to Create/Join. If awarding
+    /// fails, the ended circle stays on screen and the next refresh tries again.
     private func awardCircleTrophies() async {
-        guard let result = circle.circleTrophies(), !circleTrophiesDone.contains(result.nightId) else { return }
-        do {
-            let fs = FriendsStore()
-            let writes = Trophies.awardWrites(uid: uid, nightId: result.nightId, trophies: result.trophies,
-                                              existingAwardIds: try await fs.trophyAwardIds(uid: uid))
-            if !writes.isEmpty { try await fs.commit(writes) }
-            circleTrophiesDone.insert(result.nightId)
-        } catch { /* try again on the next refresh */ }
+        guard circle.state == .active, circle.isEnded, !circleAwarding else { return }
+        circleAwarding = true
+        defer { circleAwarding = false }
+        if circle.hasNoOwnNight { await circle.resetEnded(); return }   // nothing to award
+        guard let result = circle.circleTrophies() else { return }   // member drinks still loading
+        if !circleTrophiesDone.contains(result.nightId) {
+            do {
+                let fs = FriendsStore()
+                let writes = Trophies.awardWrites(uid: uid, nightId: result.nightId, trophies: result.trophies,
+                                                  existingAwardIds: try await fs.trophyAwardIds(uid: uid))
+                if !writes.isEmpty { try await fs.commit(writes) }
+                circleTrophiesDone.insert(result.nightId)
+            } catch { return }   // try again on the next refresh
+        }
+        await circle.resetEnded()
     }
 
     /// Highest level a night reached, from the saved profile. Nil until onboarding is done.

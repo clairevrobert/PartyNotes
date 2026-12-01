@@ -174,6 +174,27 @@ final class CircleModel: ObservableObject {
 
     func acknowledgeRemoval() { forget() }
 
+    /// Called after the members, nights or drinks change, so the app can award circle trophies and
+    /// then leave an ended circle (set by AppModel).
+    var onChange: (@MainActor () async -> Void)?
+
+    /// True when this device has no night in the circle, so there is nothing to award.
+    var hasNoOwnNight: Bool { latestNight[uid] == nil }
+
+    /// An ended circle goes back to the Create/Join screen. After a night of mine, this only forgets it
+    /// on this device; the member document stays, so the other members' trophy counts still include me.
+    /// With no night of mine (for example a code or invite for a circle that had already ended), I leave
+    /// it at once and say so.
+    func resetEnded() async {
+        guard state == .active, isEnded else { return }
+        if hasNoOwnNight {
+            await leave()
+            errorMessage = "That party has already ended."
+        } else {
+            forget()
+        }
+    }
+
     // MARK: private
 
     private func cleanName() -> String? {
@@ -223,11 +244,15 @@ final class CircleModel: ObservableObject {
         for id in wanted where drinkListeners[id] == nil {
             drinkListeners[id] = store.listenDrinks(circle: circle, nightId: id) { [weak self] r in
                 Task { @MainActor in
-                    if case .success(let d) = r { self?.drinksByNight[id] = d; self?.objectWillChange.send() }
+                    if case .success(let d) = r {
+                        self?.drinksByNight[id] = d; self?.objectWillChange.send()
+                        await self?.onChange?()
+                    }
                 }
             }
         }
         objectWillChange.send()
+        Task { await onChange?() }
     }
 
     private func becomeRemoved(_ code: String) async {

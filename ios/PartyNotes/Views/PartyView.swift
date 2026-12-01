@@ -102,18 +102,22 @@ struct PartyView: View {
                     Text(info.displayName)
                         .font(.title2.weight(.heavy))
                         .accessibilityIdentifier("circleName")
-                    LabeledContent("Party code") {
-                        Text(info.id).font(.title3.monospaced().weight(.bold)).textSelection(.enabled)
-                            .foregroundStyle(Theme.cyan)
-                            .accessibilityIdentifier("partyCode")
+                    if !circle.isEnded {
+                        LabeledContent("Party code") {
+                            Text(info.id).font(.title3.monospaced().weight(.bold)).textSelection(.enabled)
+                                .foregroundStyle(Theme.cyan)
+                                .accessibilityIdentifier("partyCode")
+                        }
                     }
                 }
                 .nightRow()
-                NavigationLink {
-                    InviteFriendView(friends: model.friends, circleId: info.id).environmentObject(model)
-                } label: { Label("Invite Friends", systemImage: "person.badge.plus") }
-                    .accessibilityIdentifier("inviteFriendLink")
-                    .nightRow()
+                if !circle.isEnded {   // an ended party cannot take new people
+                    NavigationLink {
+                        InviteFriendView(friends: model.friends, circleId: info.id).environmentObject(model)
+                    } label: { Label("Invite Friends", systemImage: "person.badge.plus") }
+                        .accessibilityIdentifier("inviteFriendLink")
+                        .nightRow()
+                }
             }
             if circle.isEnded {
                 Text("This party has ended. You can still see what happened.")
