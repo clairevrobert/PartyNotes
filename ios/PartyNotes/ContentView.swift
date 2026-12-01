@@ -1,31 +1,50 @@
 import SwiftUI
 import FirebaseAuth
 
-/// Phase 0 placeholder: proves the app signs in against the Auth emulator.
+/// Signs in (Auth emulator in Debug), then shows onboarding or the home screen.
 struct ContentView: View {
-    @State private var status = "Signing in…"
+    @State private var model: AppModel?
+    @State private var signInError: String?
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        VStack(spacing: 12) {
-            Text("PartyNotes").font(.title.bold())
-            Text(status)
-                .font(.footnote.monospaced())
-                .accessibilityIdentifier("authStatus")
+        NavigationStack {
+            if let model {
+                Root().environmentObject(model)
+                    .onChange(of: scenePhase) { _, phase in
+                        if phase == .active { Task { await model.refresh() } }
+                    }
+            } else if let signInError {
+                Text(signInError).font(.footnote).padding()
+            } else {
+                ProgressView("Signing in…")
+            }
         }
-        .padding()
         .task { await signIn() }
     }
 
     private func signIn() async {
+        guard model == nil else { return }
         do {
-            let result = try await Auth.auth().signInAnonymously()
-            status = "Signed in (emulator): \(result.user.uid)"
+            let user = try await Auth.auth().signInAnonymously().user
+            let m = AppModel(store: FirestorePartyStore(uid: user.uid))
+            model = m
+            await m.load()
         } catch {
-            status = "Sign-in failed: \(error.localizedDescription)"
+            signInError = "Sign-in failed: \(error.localizedDescription)"
         }
     }
 }
 
-#Preview {
-    ContentView()
+private struct Root: View {
+    @EnvironmentObject var model: AppModel
+    var body: some View {
+        switch model.phase {
+        case .loading: ProgressView()
+        case .onboarding: OnboardingView()
+        case .home: HomeView()
+        }
+    }
 }
+
+#Preview { ContentView() }
