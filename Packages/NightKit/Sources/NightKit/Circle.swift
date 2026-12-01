@@ -58,12 +58,14 @@ public struct DrinkRecord: Equatable {
     public var flag: String
     public var photoPath: String?
     public var gramsBasis: String
+    /// Logged grams. Kept on the owner's copy only; never mirrored.
+    public var grams: Double?
     public init(id: String, time: Date, name: String, drinkType: String,
                 sizeMl: Double?, abvPercent: Double?, flag: String = "none",
-                photoPath: String? = nil, gramsBasis: String = "ai") {
+                photoPath: String? = nil, gramsBasis: String = "ai", grams: Double? = nil) {
         self.id = id; self.time = time; self.name = name; self.drinkType = drinkType
         self.sizeMl = sizeMl; self.abvPercent = abvPercent; self.flag = flag
-        self.photoPath = photoPath; self.gramsBasis = gramsBasis
+        self.photoPath = photoPath; self.gramsBasis = gramsBasis; self.grams = grams
     }
 }
 
@@ -206,6 +208,7 @@ public enum NightSync {
         var f = mirrorFields(d)
         f["gramsBasis"] = .string(d.gramsBasis)
         f["photoPath"] = d.photoPath.map { .string($0) } ?? .null
+        if let g = d.grams { f["grams"] = .double(g) }
         return FirestoreWrite(path: "users/\(n.ownerUid)/nights/\(n.id)/drinks/\(d.id)", op: .set, fields: f)
     }
 

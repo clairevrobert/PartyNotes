@@ -293,6 +293,15 @@ final class MirrorBatchTests: XCTestCase {
         XCTAssertEqual(sd?.fields["gramsBasis"], .string("ai"))
     }
 
+    // The owner's own copy keeps the logged grams (Phase 2 reloads them); mirrors never get it.
+    func testSourceDrinkKeepsGramsAndMirrorDoesNot() {
+        var d = beer()
+        d.grams = 14.0
+        let w = NightSync.addDrink(d, to: night(circles: ["AAAA2222"]))
+        XCTAssertEqual(w.first { $0.path == "users/alice/nights/n1/drinks/d1" }?.fields["grams"], .double(14.0))
+        XCTAssertNil(w.first { $0.path == "circles/AAAA2222/nights/n1/drinks/d1" }?.fields["grams"])
+    }
+
     func testNoWeightOrSexInAnyWrite() {
         let all = NightSync.addDrink(beer(), to: night(circles: ["AAAA2222"])) +
                   NightSync.nightWrites(night(circles: ["AAAA2222"]))
