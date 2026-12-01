@@ -13,7 +13,7 @@ import {
 } from 'firebase/firestore';
 import {
   SEC, MIN, HOUR, DAY, ts, ALICE, BOB, CAROL, DAVE, C1, C2, makeEnv, seedCircle, seedMirror,
-  seedMirrorDrink, seedSource, seedSourceDrink, mirrorNight, mirrorDrink, sourceNight, sourceDrink,
+  seedMirrorDrink, seedSource, seedSourceDrink, seed, mirrorNight, mirrorDrink, sourceNight, sourceDrink,
 } from './helpers.mjs';
 
 let env;
@@ -50,6 +50,8 @@ describe('users/{uid} and private/profile', () => {
 
   it('users/{uid} public profile: any signed-in user reads, only the owner writes', async () => {
     const pub = { username: 'alice', displayName: 'Alice', createdAt: ts(Date.now()) };
+    // Stretch 1 contract: a username needs a registry document owned by the writer.
+    await seed(env, (db) => setDoc(doc(db, 'usernames', 'alice'), { uid: ALICE, createdAt: ts(Date.now()) }));
     await assertSucceeds(setDoc(doc(as(ALICE), 'users', ALICE), pub));
     await assertSucceeds(getDoc(doc(as(CAROL), 'users', ALICE)));
     await assertFails(getDoc(doc(anon(), 'users', ALICE)));
@@ -60,6 +62,8 @@ describe('users/{uid} and private/profile', () => {
 
   it('users/{uid} allowlist (Claire 2f): weight, sex, email and other keys cannot be put in the public profile', async () => {
     const base = { displayName: 'Alice', createdAt: ts(Date.now()) };
+    // Stretch 1 contract: a username needs a registry document owned by the writer.
+    await seed(env, (db) => setDoc(doc(db, 'usernames', 'alice'), { uid: ALICE, createdAt: ts(Date.now()) }));
     await assertSucceeds(setDoc(doc(as(ALICE), 'users', ALICE), base)); // what the app writes today
     await assertSucceeds(setDoc(doc(as(ALICE), 'users', ALICE), { ...base, username: 'alice' }));
     for (const extra of [{ weightLbs: 180 }, { sex: 'male' }, { email: 'a@example.com' }, { bio: 'x' }]) {

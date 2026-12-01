@@ -318,6 +318,7 @@ describe('night summaries (users/{uid}/history/{nightId})', () => {
 
   it('[S1-24] only the owner can update or delete a summary', async () => {
     await seedFriends(ALICE, BOB);
+    await endedNight(ALICE, 'n1'); // a summary can only be written for an ended night
     await seedHistory(ALICE);
     await assertFails(updateDoc(doc(as(BOB), 'users', ALICE, 'history', 'n1'), { peakLabel: 'sober' }));
     await assertFails(updateDoc(doc(as(CAROL), 'users', ALICE, 'history', 'n1'), { peakLabel: 'sober' }));
