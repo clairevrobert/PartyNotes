@@ -30,10 +30,19 @@ struct OwnNightEntry: Identifiable {
     var drinkCount: Int { drinks.filter { $0.grams > 0 }.count }
 }
 
+/// One earned trophy (users/{uid}/trophies/{nightId_trophyId}). Document id = nightId_trophyId.
+struct TrophyAward: Identifiable, Equatable {
+    let id: String
+    var trophyId: String
+    var nightId: String
+    var earnedAt: Date
+}
+
 struct InviteInfo: Identifiable, Equatable {
     let circleId: String
     var fromUid: String
     var fromName: String
+    var circleName: String?
     var id: String { circleId }
 }
 
@@ -66,11 +75,25 @@ struct FriendsStore {
             .documents.map(\.documentID)
     }
 
-    func invites(me: String) async throws -> [(circleId: String, fromUid: String)] {
+    func invites(me: String) async throws -> [(circleId: String, fromUid: String, circleName: String?)] {
         try await db.collection("users").document(me).collection("invites").getDocuments().documents.compactMap {
             guard let from = $0.data()["fromUid"] as? String else { return nil }
-            return ($0.documentID, from)
+            return ($0.documentID, from, $0.data()["circleName"] as? String)
         }
+    }
+
+    /// Trophies of `uid`: your own, or a friend's (the rules allow both).
+    func trophies(uid: String) async throws -> [TrophyAward] {
+        try await db.collection("users").document(uid).collection("trophies").getDocuments().documents.compactMap { d in
+            let v = d.data()
+            guard let t = v["trophyId"] as? String, let n = v["nightId"] as? String,
+                  let e = (v["earnedAt"] as? Timestamp)?.dateValue() else { return nil }
+            return TrophyAward(id: d.documentID, trophyId: t, nightId: n, earnedAt: e)
+        }
+    }
+
+    func trophyAwardIds(uid: String) async throws -> Set<String> {
+        Set(try await db.collection("users").document(uid).collection("trophies").getDocuments().documents.map(\.documentID))
     }
 
     func history(uid: String) async throws -> [HistoryEntry] {

@@ -54,6 +54,7 @@ final class PartyFlowUITests: XCTestCase {
         app.buttons["member-Alice"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Standard drink"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["Unsure"].exists, "unsure drinks carry a badge")
+        app.navigationBars.buttons.element(boundBy: 0).tap()   // back to the member list (each tab keeps its own stack)
         TestAccount.tab(app, "Home")
 
         // End the night, then check in.

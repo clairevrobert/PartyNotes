@@ -2,9 +2,11 @@ import SwiftUI
 import BACKit
 import FriendsKit
 import NightKit
+import TrophyKit
 
-/// Your own profile page: past nights with the highest level, drinks, grams and the parties each
-/// night was shared with. Built from your own data. Friends see only a smaller summary of it.
+/// The Profile tab: your name and username, your level right now, your trophies, and past nights with
+/// the highest level, drinks, grams and the parties each night was shared with. Built from your own data.
+/// Friends see only a smaller summary of it plus your trophies. The gear opens Settings.
 struct ProfileView: View {
     @EnvironmentObject var model: AppModel
     @State private var nights: [OwnNightEntry] = []
@@ -19,9 +21,18 @@ struct ProfileView: View {
                     Text(model.account.displayName).font(.title2.weight(.bold))
                     Text("@\(model.account.username ?? "")").foregroundStyle(.secondary)
                         .accessibilityIdentifier("profileUsername")
+                    if let e = model.estimate {
+                        HStack(spacing: 6) {
+                            Text("Right now:").foregroundStyle(.secondary)
+                            Text(MemberText.level(e.label)).fontWeight(.semibold).foregroundStyle(Theme.color(for: e.label))
+                                .accessibilityIdentifier("profileLevel")
+                        }
+                        .padding(.top, 4)
+                    }
                 }
                 .nightRow()
             }
+            TrophiesSection(uid: model.uid)
             Section {
                 if let error { Text(error).foregroundStyle(Theme.danger).font(.footnote).nightRow() }
                 else if loaded && nights.isEmpty { Text("No nights yet").foregroundStyle(.secondary).nightRow() }
@@ -54,7 +65,13 @@ struct ProfileView: View {
             }
         }
         .nightScreen()
-        .navigationTitle("My profile")
+        .navigationTitle("Profile")
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                NavigationLink { SettingsView().environmentObject(model) } label: { Image(systemName: "gearshape") }
+                    .accessibilityIdentifier("settingsLink")
+            }
+        }
         .task { await load() }
     }
 

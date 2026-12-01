@@ -33,9 +33,13 @@ public struct CircleInfo: Equatable {
     public var id: String
     public var creatorUid: String
     public var createdAt: Date
-    public init(id: String, creatorUid: String, createdAt: Date) {
-        self.id = id; self.creatorUid = creatorUid; self.createdAt = createdAt
+    /// Stretch 1b. Nil for circles created before names existed.
+    public var name: String?
+    public init(id: String, creatorUid: String, createdAt: Date, name: String? = nil) {
+        self.id = id; self.creatorUid = creatorUid; self.createdAt = createdAt; self.name = name
     }
+    /// What screens show: the name, or "Party <code>" for an older circle.
+    public var displayName: String { name ?? "Party \(id)" }
 }
 
 /// A member's most recent night in one circle (from the mirror).

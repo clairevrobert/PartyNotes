@@ -46,10 +46,18 @@ enum TestAccount {
     }
 
     /// Selects a bottom tab: "Home", "People" or "Profile" (Wave 2).
+    /// A tap right after the tab bar first appears can be dropped while the app is still loading its data,
+    /// so tap, check the tab is selected, and tap again if not.
     static func tab(_ app: XCUIApplication, _ name: String) {
         let button = app.tabBars.buttons[name]
         XCTAssertTrue(button.waitForExistence(timeout: 30), "\(name) tab")
-        button.tap()
+        for _ in 0..<5 {
+            button.tap()
+            let selected = NSPredicate(format: "isSelected == true")
+            let done = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: selected, object: button)], timeout: 3)
+            if done == .completed { return }
+        }
+        XCTFail("\(name) tab never became selected")
     }
 
     /// People tab, then the top-right Friends button (Wave 3).
