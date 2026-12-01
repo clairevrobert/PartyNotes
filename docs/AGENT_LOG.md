@@ -20,3 +20,8 @@
 - Done: new `Packages/NightKit` (NightTracker with injected Clock, ProfileInput) with failing tests first (4b9f36d, a2239cd), then implementation (1f4f76b, 02b2996). SwiftUI onboarding/log/home on top, Firestore store for users/{uid}/private/profile and nights. 10/10 NightKit tests pass; simulator UI test passes against the emulators.
 - Not yet reviewed by Claire; nothing corrected or rejected so far.
 - Commits: d9d3c9a, 4b9f36d, 1f4f76b, a2239cd, 02b2996, 313e080, c05fd74, 72d86bb, 11b806d, a51b74e, 77a5b89.
+
+## 2026-11-30 Contract change: containers and servings (Claude Code, Sonnet 5.5)
+- Asked: log Claire's decision and update CONTRACTS section 2 for bottles, cans, and packs.
+- Done on branch `contracts-containers` (from origin/main): new response fields, "Containers and servings" rules, DECISIONS and SCOPE_LOG entries. No code or tests changed.
+- Open: the 200 mL multi-serve threshold is the agent's proposal; Claire has not confirmed it.

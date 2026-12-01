@@ -114,6 +114,8 @@ Response (JSON). All fields are always present; unknown values are `null`.
   "productName": "Bud Light",
   "sizeMl": 355,
   "abvPercent": 4.2,
+  "containerType": "can",
+  "packCount": null,
   "confidence": "high",
   "sources": [
     { "field": "brand",      "kind": "visible_on_package", "url": null },
@@ -128,6 +130,11 @@ Allowed values:
 
 - `status`: `"identified"` or `"unsure"`
 - `drinkType`: `"beer"`, `"wine"`, `"spirit"`, `"cocktail"`, `"seltzer"`, `"other"`, `"unknown"`
+- `containerType`: `"can"`, `"bottle"`, `"pack"`, `"draft_or_glass"`, `"other"`, `"unknown"`
+- `sizeMl`: the size of ONE container as printed on the label (one can or one bottle,
+  not the whole pack).
+- `packCount`: for `containerType` `"pack"`, the model's estimate of how many containers
+  are in the photo; otherwise `null`.
 - `confidence`: `"high"`, `"medium"`, `"low"`
 - `sources[].kind`: `"visible_on_package"`, `"manufacturer"`, `"retailer"`, `"other_web"`, `"estimate"`
 
@@ -146,8 +153,34 @@ Every analyzed drink is logged. The drink's `flag` tells the user how much to tr
    any time, with or without a badge.
 4. If the owner edits name, size, or ABV: recompute grams, `gramsBasis = "user"`,
    `flag = "none"`.
-5. Network or function failure: do not log silently. Offer retry or manual entry. Manual
+5. Containers and servings (decided Nov 30, 2026). BAC depends only on grams, so the
+   logged volume is the volume the user actually drank, which can differ from the label
+   size. See "Containers and servings" below.
+6. Network or function failure: do not log silently. Offer retry or manual entry. Manual
    entry means the user types name, size, and ABV, or picks one standard drink.
+
+### Containers and servings (decided Nov 30, 2026)
+
+The model reports what it sees (`containerType`, `sizeMl` of one container,
+`packCount`). The app, not the model, decides whether to ask how much was drunk. The
+rule is plain code with fixed constants, so it can be unit tested.
+
+| Situation | What the app does |
+| --- | --- |
+| `containerType` is `"pack"` | Always ask how many were drunk, pre-filled with `packCount` when it is not null. The user must confirm. Never log the whole pack silently. |
+| `drinkType` is `"spirit"` or `"wine"` and `sizeMl` is above `multiServeMinMl` (200) | Multi-serve bottle. Required step before logging: "how many shots or glasses?" with a custom amount (mL or oz) option. Volume drunk = count x serving size (shot 44.36 mL, wine glass 147.87 mL) or the custom amount. |
+| Any other single container (beer, seltzer, canned cocktail, a spirit or wine at or below 200 mL, any size of can or bottle) | Log the whole container by default. The user can lower the amount ("half", or a custom amount). A 40 oz beer is one container and about 3.3 standard drinks. |
+| `status` is `"unsure"`, or `containerType` or `sizeMl` is `null` | Rule 2 above (one standard drink, 14 g). The user can edit. |
+
+- Logged `sizeMl` is the volume drunk. Grams are `BACKit.grams(sizeMl, abvPercent)`. No
+  new formula, no new Firestore field, no change to the rules.
+- The app may show "about N standard drinks" (grams / 14) next to large amounts. This is
+  display only. BACKit never counts drinks.
+- A multi-serve bottle or pack is never logged before the user answers the question.
+  Cancel means nothing is logged.
+- `containerType` and `packCount` are not scored by check B. Check B still compares
+  type, brand, size, and ABV to `labels.csv`.
+- `multiServeMinMl = 200` is a constant in app code, not a rule in Firestore.
 
 The Gemini API key exists only in Cloud Function secrets.
 

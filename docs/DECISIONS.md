@@ -10,3 +10,9 @@
 - Display after a night ends by inactivity: keep decaying with the real BACKit estimate (chosen) vs show sober/ended. Reason: BAC is still above 0 when the 6 h window closes.
 - `lastActivityAt` after logging a drink: time of logging (chosen) vs the drink's own time. Reason: activity is when the user acted, so a back-dated drink still keeps the night open.
 - Check E expected values: Claire approved the rows E1 to E7 drafted from CONTRACTS wording and A5, now in expected_values.md.
+
+## 2026-11-30 Bottles, cans, and packs (Claire)
+- Question: how should a photo of a spirit bottle, a can, or a six-pack become a logged drink? Options: trust the model to say "one drink or many"; decide from container shape; decide in app code from drink type and label volume.
+- Chose: the model only reports what it sees (`containerType`, one container's `sizeMl`, `packCount`). App code decides whether to ask. Packs: the model guesses the count, the user always confirms. Spirit/wine bottles above a size threshold: ask shots or glasses. Everything else: log the whole container, user can lower it. Reason: BAC depends only on grams, so a 40 oz beer is one container but about 3.3 standard drinks, and a wrong model guess must not silently change the math.
+- Contract change approved by Claire: CONTRACTS.md section 2 (new fields and "Containers and servings").
+- Pending Claire: the 200 mL `multiServeMinMl` threshold was proposed by the agent, not chosen by Claire. Confirm or change it.
