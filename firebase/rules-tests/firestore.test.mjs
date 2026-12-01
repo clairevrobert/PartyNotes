@@ -443,6 +443,19 @@ describe('time limits on drinks and nights', () => {
     await assertSucceeds(updateDoc(sNight(db, BOB, 'long'), { startedAt: ts(t - 6 * HOUR + 2 * SEC) })); // moved within 6 h
   });
 
+  it('AGENT ADDITION (not from the contract): a sub-second rewrite of startedAt or a drink time counts as unchanged, a 2 s move does not', async () => {
+    // Why: a Timestamp that round-trips through a Swift Date can change by a microsecond; that
+    // must not block every write of a night longer than 6 h. Disclosed to Claire in docs/LIMITATIONS.md.
+    const t = Date.now();
+    await seedSource(env, BOB, 'long', t - 8 * HOUR);
+    await seedSourceDrink(env, BOB, 'long', 'old', t - 7 * HOUR);
+    const db = as(BOB);
+    await assertSucceeds(updateDoc(sNight(db, BOB, 'long'), { startedAt: ts(t - 8 * HOUR + 1), lastActivityAt: ts(t) }));
+    await assertFails(updateDoc(sNight(db, BOB, 'long'), { startedAt: ts(t - 8 * HOUR + 2 * SEC) }));
+    await assertSucceeds(updateDoc(sDrink(db, BOB, 'long', 'old'), { time: ts(t - 7 * HOUR + 1) }));
+    await assertFails(updateDoc(sDrink(db, BOB, 'long', 'old'), { time: ts(t - 7 * HOUR + 2 * SEC) }));
+  });
+
   it('mirror nights have no 6 h start limit (a long night can be attached) but not the future', async () => {
     const t = Date.now();
     await seedCircle(env, C1, { createdAt: t - HOUR });
