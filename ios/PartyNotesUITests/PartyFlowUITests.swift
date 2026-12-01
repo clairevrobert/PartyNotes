@@ -2,7 +2,7 @@ import XCTest
 
 /// Phase 4 single-device flow: create a party, start a night shared with it, log a drink,
 /// see it in the party, End the Night, and check in. Run it with scripts/run_party_ui_test.sh,
-/// which starts an isolated emulator (Auth 9599, Firestore 8580) with firebase/phase4.rules.
+/// which starts an isolated emulator (Auth 9599, Firestore 8580) with firebase/firestore.rules.
 /// The two-device case (Alice's drink on Bob's phone) is check C and the manual demo.
 final class PartyFlowUITests: XCTestCase {
     func testCreatePartyShareNightLogDrinkEndAndCheckIn() throws {

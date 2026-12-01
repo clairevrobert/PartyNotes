@@ -3,7 +3,7 @@ import BACKit
 @testable import NightKit
 
 // CHECK C (sync). Runs only under scripts/run_sync_check.sh, which starts an isolated
-// Local Emulator Suite (rules: firebase/phase4.rules) and sets the emulator env vars.
+// Local Emulator Suite (rules: firebase/firestore.rules) and sets the emulator env vars.
 // Every write below comes from NightKit (the code the app uses); this file only sends
 // them over the Firestore REST API. Expected numbers come from
 // testdata/circle/expected_values.md (C1, C2). No credentials, no sleeping.
