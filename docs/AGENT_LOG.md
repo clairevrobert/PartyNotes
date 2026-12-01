@@ -58,3 +58,4 @@
 - Also: scripts repointed and phase4.rules deleted (ad4c28a), seed script and tests 9a97651, results dc289ce, README and LIMITATIONS 07e7d13.
 - Added by me, not in the contract: 1 s tolerance when deciding whether a time was changed (so a Swift Date round trip cannot block writes). It has its own test labelled AGENT ADDITION; Claire has not reviewed it.
 - Not done: two-simulator demo not re-run on the real rules; comments in ios/ and Packages/ still say phase4.rules (left alone); image eval still incomplete from Phase 3. Claire has not yet reviewed any of this.
+- Correction to the entry above: the 42 passing tests are 36 Firestore (13 contract items plus nearest-deny and decision cases), 3 Storage and 3 seed tests.
