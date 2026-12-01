@@ -419,4 +419,15 @@ final class ViewerDisplayTests: XCTestCase {
         XCTAssertEqual(group.grams, 42.0, accuracy: 0.05)
         XCTAssertEqual(group.drinkCount, 3)
     }
+
+    // CONTRACTS section 2 rule 2: an "unsure" drink is logged as one standard drink (14 g)
+    // with no size or ABV. The mirror has no grams field, so viewers must count a drink
+    // with no size or no ABV as 14 g (BACKit.standardDrinkGrams = 14, CONTRACTS section 0).
+    func testUnsureDrinkWithNoSizeCountsAsOneStandardDrink() {
+        let unsure = DrinkRecord(id: "u", time: t0, name: "Standard drink", drinkType: "other",
+                                 sizeMl: nil, abvPercent: nil, flag: "unsure")
+        let t = CircleView.totals([unsure, beer()])
+        XCTAssertEqual(t.grams, 28.0, accuracy: 0.05)   // 14 + 14.0 (beer, C1)
+        XCTAssertEqual(t.drinkCount, 2)
+    }
 }
