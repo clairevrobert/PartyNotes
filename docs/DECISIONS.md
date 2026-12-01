@@ -56,3 +56,14 @@
 
 ## 2026-12-01: UI direction
 Claire chose a dark nightlife look with neon accents (pink, violet, cyan), like Partiful, applied to all views. Option considered: propose several directions first; she preferred to describe one herself. Implementation keeps List/Form structure so UI-test element queries and accessibility identifiers stay valid.
+
+## 2026-12-01 Stretch 1: tighten users/{uid} reads (Claire)
+- Options: leave `users/{uid}` readable by get and list; tighten to get only. Chose: get only, so friend search is an exact-username lookup and nobody can list every user.
+- Claire authorized one edit to CONTRACTS.md section 3 (the `users/{uid}` row of the access table) for this only. Nothing else in CONTRACTS.md was changed by the agent.
+
+## 2026-12-01 Stretch 1 design (Claire)
+- Sign-in: email and password for everyone (no anonymous, no Google, no reset, no verification), username required at sign-up, unique through a registry. Options: keep anonymous with optional upgrade; Google. Reason: friends and usernames need accounts that survive a reinstall. Old anonymous accounts are dropped (fresh start).
+- Friends: request and accept, crossing requests auto-accept, blocking out of scope. A friendship adds no read access except friends reading each other's night summaries.
+- Friends see a summary only (date, start and end time, highest level), never weight, sex, BAC numbers or drinks. Published only after a night ends; past nights backfilled on first open; owner can delete a summary. Option rejected: live "currently drunk" level, and friends reading `private/profile` (kept owner-only after Claire confirmed she meant the summary).
+- Invites: any circle member can invite a friend; the friend joins with the existing join rule.
+- Claire asked the agent to apply Revision 2 to CONTRACTS.md (new "Stretch 1" subsection, section 5, section 6 wording). Agent additions inside it, for Claire to confirm: the rules require the source night to have `endedAt` set before a summary can be written (test S1-20), and the owner may update a summary.
