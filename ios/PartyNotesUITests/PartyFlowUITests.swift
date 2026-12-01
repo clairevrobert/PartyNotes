@@ -11,6 +11,9 @@ final class PartyFlowUITests: XCTestCase {
                                "-emulatorAuthPort", "9599", "-emulatorFirestorePort", "8580"]
         app.launch()
 
+        let me = TestAccount.unique("alice")
+        TestAccount.signUp(app, email: me.email, displayName: "Alice", username: me.username)
+
         let weight = app.textFields["weightField"]
         XCTAssertTrue(weight.waitForExistence(timeout: 30))
         weight.tap(); weight.typeText("180")

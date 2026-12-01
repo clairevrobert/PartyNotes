@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# All app UI tests (Phase 2 single-user flow and Phase 4 party flow) against an isolated
+# All app UI tests (Phase 2 single-user flow, Phase 4 party flow, Stretch 1 friends flow) against an isolated
 # emulator (Auth 9599, Firestore 8580, rules firebase/firestore.rules). A running emulator on
 # 9099 and 8080 is untouched. No Gemini or Firebase credentials needed.
 # Boot the simulator first (xcrun simctl bootstatus <id> -b); set PN_SIM_DESTINATION to pick one.
@@ -20,4 +20,4 @@ cd "$tmp"
 # TEST_RUNNER_ variables reach the UI test process without the prefix.
 export TEST_RUNNER_PN_EMULATOR_AUTH_PORT=9599 TEST_RUNNER_PN_EMULATOR_FIRESTORE_PORT=8580
 "$fb" emulators:exec --only auth,firestore --project "$project" \
-  "cd '$root/ios' && xcodebuild test -project PartyNotes.xcodeproj -scheme PartyNotes -destination '$dest' -parallel-testing-enabled NO -only-testing:PartyNotesUITests/SingleUserFlowUITests -only-testing:PartyNotesUITests/PartyFlowUITests"
+  "cd '$root/ios' && xcodebuild test -project PartyNotes.xcodeproj -scheme PartyNotes -destination '$dest' -parallel-testing-enabled NO -only-testing:PartyNotesUITests/SingleUserFlowUITests -only-testing:PartyNotesUITests/PartyFlowUITests -only-testing:PartyNotesUITests/FriendsFlowUITests"

@@ -1,7 +1,7 @@
 import XCTest
 
 /// Phase 2 smoke test against the local emulators (Auth 9099, Firestore 8080 by default).
-/// The -uiTestFreshUser flag signs out first, so each run starts at onboarding.
+/// The -uiTestFreshUser flag signs out first; each run signs up a new account, then onboards.
 final class SingleUserFlowUITests: XCTestCase {
     func testOnboardLogDrinkAndLabelFalls() throws {
         let app = XCUIApplication()
@@ -9,6 +9,10 @@ final class SingleUserFlowUITests: XCTestCase {
         // without them still uses 9099 and 8080 as before.
         app.launchArguments = ["-uiTestFreshUser"] + TestEmulator.portArguments
         app.launch()
+
+        // Sign-up (email and password), then onboarding.
+        let me = TestAccount.unique("solo")
+        TestAccount.signUp(app, email: me.email, displayName: "Solo", username: me.username)
 
         // Onboarding: Continue is disabled until the weight is a positive number.
         let weight = app.textFields["weightField"]
