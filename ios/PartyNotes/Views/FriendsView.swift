@@ -65,6 +65,7 @@ struct FriendsView: View {
         }
         .task { await friends.refresh() }
         .refreshable { await friends.refresh() }
+        .onDisappear { friends.clearTransient() }
     }
 }
 
@@ -114,6 +115,7 @@ struct AddFriendView: View {
         }
         .nightScreen()
         .navigationTitle("Add Friends")
+        .onDisappear { friends.clearTransient() }
     }
 }
 

@@ -23,6 +23,9 @@ final class FriendsModel: ObservableObject {
 
     init(uid: String, circle: CircleModel) { self.uid = uid; self.circle = circle }
 
+    /// Forget the last result and message when the person leaves the screen they belong to.
+    func clearTransient() { message = nil; searchResult = .none }
+
     func refresh() async {
         do {
             let friendIds = try await store.friendUids(me: uid)

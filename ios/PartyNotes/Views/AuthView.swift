@@ -18,6 +18,7 @@ struct AuthView: View {
     var body: some View {
         Form {
             Section {
+                // A message belongs to the mode it was shown in, so switching modes clears it.
                 Picker("Mode", selection: $signingUp) {
                     Text("Sign up").tag(true)
                     Text("Sign in").tag(false)
@@ -62,6 +63,7 @@ struct AuthView: View {
         }
         .nightScreen()
         .navigationTitle("PartyNotes")
+        .onChange(of: signingUp) { _, _ in session.errorMessage = nil }
     }
 }
 
