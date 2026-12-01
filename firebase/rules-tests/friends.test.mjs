@@ -179,6 +179,9 @@ describe('friend requests and friendships', () => {
   it('[S1-12] a forged fromUid, a request to yourself, and a request in another person\'s name are rejected', async () => {
     await assertFails(sendRequest(ALICE, BOB, { fromUid: CAROL }));
     await assertFails(setDoc(doc(as(ALICE), 'users', BOB, 'friendRequests', CAROL), { fromUid: CAROL, createdAt: serverTimestamp() }));
+    // The request id is the sender's identity (the recipient reads it): ALICE cannot file one under CAROL's id,
+    // even with her own uid in the data.
+    await assertFails(setDoc(doc(as(ALICE), 'users', BOB, 'friendRequests', CAROL), { fromUid: ALICE, createdAt: serverTimestamp() }));
     await assertFails(sendRequest(ALICE, ALICE));
     await assertFails(setDoc(doc(as(ALICE), 'users', CAROL, 'friendRequests', BOB), { fromUid: BOB, createdAt: serverTimestamp() }));
     await assertSucceeds(sendRequest(ALICE, CAROL)); // nearest allow
