@@ -1,0 +1,13 @@
+{
+  "status": "identified",
+  "drinkType": "ready_to_drink",
+  "brand": "Jumex Hard",
+  "productName": "Jumex Hard",
+  "sizeMl": 355,
+  "abvPercent": 5,
+  "containerType": "can",
+  "packCount": null,
+  "confidence": "high",
+  "sources": [],
+  "notes": "DEMO ANSWER from labels.csv, not model output"
+}

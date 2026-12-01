@@ -1,0 +1,13 @@
+{
+  "status": "identified",
+  "drinkType": "beer",
+  "brand": "Bud Light",
+  "productName": "Bud Light",
+  "sizeMl": 739,
+  "abvPercent": 4.2,
+  "containerType": "can",
+  "packCount": null,
+  "confidence": "high",
+  "sources": [],
+  "notes": "DEMO ANSWER from labels.csv, not model output"
+}

@@ -1,0 +1,13 @@
+{
+  "status": "identified",
+  "drinkType": "spirit",
+  "brand": "Pink Whitney",
+  "productName": "Pink Whitney",
+  "sizeMl": 750,
+  "abvPercent": 30,
+  "containerType": "bottle",
+  "packCount": null,
+  "confidence": "high",
+  "sources": [],
+  "notes": "DEMO ANSWER from labels.csv, not model output"
+}

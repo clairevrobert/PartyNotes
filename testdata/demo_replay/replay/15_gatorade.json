@@ -1,0 +1,13 @@
+{
+  "status": "identified",
+  "drinkType": "other",
+  "brand": "Gatorade",
+  "productName": "Gatorade",
+  "sizeMl": 355,
+  "abvPercent": 0,
+  "containerType": "bottle",
+  "packCount": null,
+  "confidence": "high",
+  "sources": [],
+  "notes": "DEMO ANSWER from labels.csv, not model output"
+}

@@ -1,0 +1,13 @@
+{
+  "status": "identified",
+  "drinkType": "seltzer",
+  "brand": "White Claw",
+  "productName": "White Claw",
+  "sizeMl": 568,
+  "abvPercent": 5,
+  "containerType": "can",
+  "packCount": null,
+  "confidence": "high",
+  "sources": [],
+  "notes": "DEMO ANSWER from labels.csv, not model output"
+}

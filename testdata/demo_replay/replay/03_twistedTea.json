@@ -1,0 +1,13 @@
+{
+  "status": "identified",
+  "drinkType": "ready_to_drink",
+  "brand": "Twisted Tea",
+  "productName": "Twisted Tea",
+  "sizeMl": 710,
+  "abvPercent": 5,
+  "containerType": "can",
+  "packCount": null,
+  "confidence": "high",
+  "sources": [],
+  "notes": "DEMO ANSWER from labels.csv, not model output"
+}
