@@ -10,3 +10,4 @@ firebase/.firebase/
 firebase/emulator-data/
 .build/
 .swiftpm/
+testdata/drinks_original/
