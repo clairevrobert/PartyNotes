@@ -6,6 +6,8 @@ struct HomeView: View {
     @EnvironmentObject var model: AppModel
     @State private var showLog = false
     @State private var showPhoto = false
+    @State private var showStart = false
+    @State private var confirmEnd = false
 
     var body: some View {
         List {
@@ -42,18 +44,43 @@ struct HomeView: View {
                             Text(d.time, style: .time).font(.caption).foregroundStyle(.secondary)
                         }
                         Spacer()
-                        if d.flag == .unsure { Text("Estimated").font(.caption).foregroundStyle(.orange) }
+                        if d.flag == .unsure { Text("Unsure").font(.caption).foregroundStyle(.orange) }
+                        if d.flag == .lowConfidence { Text("Low confidence").font(.caption).foregroundStyle(.orange) }
                         Text(String(format: "%.0f g", d.grams)).foregroundStyle(.secondary)
                     }
                 }
             }
             Section {
+                if !model.hasActiveNight {
+                    Button("Start night") { showStart = true }.accessibilityIdentifier("startNightButton")
+                }
                 Button("Log a drink") { showLog = true }.accessibilityIdentifier("logButton")
                 Button("Log from a photo") { showPhoto = true }.accessibilityIdentifier("photoLogButton")
+            }
+            Section("Party") {
+                NavigationLink("Party circle") { PartyView(circle: model.circle) }
+                    .accessibilityIdentifier("partyLink")
+            }
+            Section("Tonight") {
+                if model.hasActiveNight {
+                    Button("End the night", role: .destructive) { confirmEnd = true }
+                        .accessibilityIdentifier("endNightButton")
+                }
+                if model.canCheckIn {
+                    Button("I'm home safe") { Task { await model.checkIn() } }
+                        .accessibilityIdentifier("checkInButton")
+                } else if model.checkedInAt != nil {
+                    Label("Checked in: home safe", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                        .accessibilityIdentifier("checkedInLabel")
+                }
             }
         }
         .navigationTitle("PartyNotes")
         .sheet(isPresented: $showLog) { LogDrinkView() }
+        .sheet(isPresented: $showStart) { StartNightView(circle: model.circle) }
+        .confirmationDialog("End the night?", isPresented: $confirmEnd, titleVisibility: .visible) {
+            Button("End the night", role: .destructive) { Task { await model.endNight() } }
+        } message: { Text("It ends in every party you shared it with. Your level keeps falling.") }
         .sheet(isPresented: $showPhoto) {
             PhotoLogView(mode: model.analyzerMode, onManualEntry: { showLog = true })
         }
