@@ -3,6 +3,7 @@ import SwiftUI
 import Combine
 import BACKit
 import NightKit
+import AnalysisKit
 
 /// Drives the single-user screens. All BAC math is BACKit (via NightTracker);
 /// all time comes from the injected Clock.
@@ -16,6 +17,9 @@ final class AppModel: ObservableObject {
     @Published private(set) var drinks: [LoggedDrink] = []
     @Published private(set) var isEnded = false
     @Published var errorMessage: String?
+
+    /// Chosen by the `-replayDir <path>` launch flag; otherwise the live function is used.
+    let analyzerMode = AnalyzerMode.from(arguments: ProcessInfo.processInfo.arguments)
 
     private let store: PartyStore
     private let clock: Clock
@@ -102,32 +106,47 @@ final class AppModel: ObservableObject {
         }
     }
 
-    /// Logs a drink. If there is no active night, the caller asks "Start tonight?" first.
+    /// Logs a manually entered drink. If there is no active night, the caller asks "Start tonight?" first.
     func logDrink(name: String, drinkType: String, sizeMl: Double?, abvPercent: Double?,
                   standardDrink: Bool, hoursAgo: Double = 0) async -> Bool {
-        guard let tracker, let id = nightId else { return false }
-        let grams: Double
-        let basis: GramsBasis
+        let draft: DrinkDraft
         if standardDrink {
-            grams = BACKit.standardDrinkGrams; basis = .standardDefault
+            var d = DrinkLogging.unsureDraft()
+            d.name = name; d.drinkType = drinkType
+            draft = d
         } else if let s = sizeMl, let a = abvPercent {
-            grams = BACKit.grams(sizeMl: s, abvPercent: a); basis = .user
+            draft = DrinkDraft(name: name, drinkType: drinkType, sizeMl: s, abvPercent: a,
+                               grams: BACKit.grams(sizeMl: s, abvPercent: a), gramsBasis: .user, flag: .none)
         } else { errorMessage = "Enter a size and ABV, or choose one standard drink."; return false }
+        return await logDraft(draft, hoursAgo: hoursAgo)
+    }
+
+    /// Logs a drink from the photo flow or manual entry. `draft.sizeMl` is the volume drunk and
+    /// `draft.grams` already came from BACKit.grams (or the 14 g standard drink).
+    /// A zero-gram drink (non-alcoholic) is recorded on the active night without touching the
+    /// BAC tracker, which rejects non-positive grams.
+    func logDraft(_ draft: DrinkDraft, hoursAgo: Double = 0) async -> Bool {
+        guard let tracker, let id = nightId else { return false }
         let time = clock.now.addingTimeInterval(-hoursAgo * 3600)
-        do {
-            try tracker.logDrink(grams: grams, at: time)
-        } catch {
-            errorMessage = "Could not log the drink: \(describe(error))"
+        if draft.grams > 0 {
+            do {
+                try tracker.logDrink(grams: draft.grams, at: time)
+            } catch {
+                errorMessage = "Could not log the drink: \(describe(error))"
+                return false
+            }
+        } else if !tracker.isActive {
+            errorMessage = "This drink has no alcohol, so there is nothing to log."
             return false
         }
-        let drink = LoggedDrink(id: UUID().uuidString, time: time, name: name, drinkType: drinkType,
-                                sizeMl: standardDrink ? nil : sizeMl, abvPercent: standardDrink ? nil : abvPercent,
-                                grams: grams, gramsBasis: basis, flag: standardDrink ? .unsure : .none)
+        let drink = LoggedDrink(id: UUID().uuidString, time: time, name: draft.name, drinkType: draft.drinkType,
+                                sizeMl: draft.sizeMl, abvPercent: draft.abvPercent,
+                                grams: draft.grams, gramsBasis: draft.gramsBasis, flag: draft.flag)
         drinks.append(drink)
         publish(from: tracker)
         do {
             try await store.saveDrink(nightId: id, drink: drink)
-            if let n = tracker.night { try await store.saveNight(id: id, night: n, snapshot: snapshot()) }
+            if draft.grams > 0, let n = tracker.night { try await store.saveNight(id: id, night: n, snapshot: snapshot()) }
             errorMessage = nil
         } catch {
             errorMessage = "Drink logged here but not saved: \(error.localizedDescription)"
