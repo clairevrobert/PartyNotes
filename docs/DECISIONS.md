@@ -84,3 +84,8 @@ Claire chose a dark nightlife look with neon accents (pink, violet, cyan), like 
 ## 2026-12-01 Circle name is required on new circles (Claire)
 - Options: keep `name` optional in the rules (existing circle-create test unchanged) vs require it (agent edits that test). Chose: require it.
 - Test change, data shape only: firestore.test.mjs lines 106, 110, 111, 112 each gained `name`. Line 106 is an allow; 110 to 112 are denies that would otherwise fail for the missing name instead of their own reason (wrong creator, backdated createdAt, signed out). No assertion changed.
+
+## 2026-12-01 Ended circle resets the People tab (Claire)
+- Chose: reset screen after End the Night (PartyFlowUITests must change, wording still to come); reset only after circle trophies are awarded; UI-only reset (rules still let members read an ended circle's nights and drinks; Claire edits CONTRACTS and LIMITATIONS says it is a UI choice); an ended code or invite is left at once with a message.
+- Options considered for each: keep the ended screen without the code (rejected), two-person test circle, award elsewhere, rules-level read block, hide ended invites.
+- Not answered: what to do when trophy awarding fails (agent kept the circle until it succeeds). Claire declined more test questions ("no tests, in a rush").
