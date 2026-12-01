@@ -402,6 +402,24 @@ describe('time limits on drinks and nights', () => {
     await assertFails(b.commit());
   });
 
+  it('a drink cannot be added to a night that has ended (CONTRACTS "Back-dating"; Claire: source drink create, endedAt must be null)', async () => {
+    const t = Date.now();
+    await seedSource(env, BOB, 'open', t - 2 * HOUR);
+    await seedSource(env, BOB, 'ended', t - 2 * HOUR, { endedAt: ts(t - HOUR), endReason: 'button' });
+    await assertSucceeds(setDoc(sDrink(as(BOB), BOB, 'open'), sourceDrink(t - 10 * MIN)));
+    await assertFails(setDoc(sDrink(as(BOB), BOB, 'ended'), sourceDrink(t - 10 * MIN)));
+    await assertFails(setDoc(sDrink(as(BOB), BOB, 'ended'), sourceDrink(t - 90 * MIN))); // even inside the night's span
+    // creating a night that is already ended, together with a drink, is also rejected
+    const b = writeBatch(as(BOB));
+    b.set(sNight(as(BOB), BOB, 'n3'), sourceNight(t - 2 * HOUR, { endedAt: ts(t - HOUR), endReason: 'button' }));
+    b.set(sDrink(as(BOB), BOB, 'n3'), sourceDrink(t - 90 * MIN));
+    await assertFails(b.commit());
+    // ending the night does not stop edits or deletes of drinks already logged
+    await seedSourceDrink(env, BOB, 'ended', 'old', t - 90 * MIN);
+    await assertSucceeds(updateDoc(sDrink(as(BOB), BOB, 'ended', 'old'), { name: 'Cider' }));
+    await assertSucceeds(deleteDoc(sDrink(as(BOB), BOB, 'ended', 'old')));
+  });
+
   it('[C13] a night cannot start in the future or more than 6 hours in the past (source night create)', async () => {
     const t = Date.now();
     const create = (id, start) => setDoc(sNight(as(BOB), BOB, id), sourceNight(start));
