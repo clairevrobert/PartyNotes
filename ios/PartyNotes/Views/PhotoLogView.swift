@@ -1,0 +1,195 @@
+import SwiftUI
+import PhotosUI
+import AnalysisKit
+
+/// Photo-to-drink logging (Phase 3). Live mode picks a library photo and calls the function;
+/// replay mode (`-replayDir <path>`) picks a saved test photo and reads its saved response.
+struct PhotoLogView: View {
+    @EnvironmentObject var app: AppModel
+    @Environment(\.dismiss) private var dismiss
+    @StateObject private var model: PhotoLogModel
+    @State private var pickerItem: PhotosPickerItem?
+    @State private var hoursAgo = 0.0
+    @State private var askStartNight = false
+    var onManualEntry: () -> Void = {}
+
+    private let replay: ReplayAnalyzer?
+
+    init(mode: AnalyzerMode, onManualEntry: @escaping () -> Void = {}) {
+        switch mode {
+        case .live:
+            replay = nil
+            _model = StateObject(wrappedValue: PhotoLogModel(analyzer: LiveAnalyzer()))
+        case .replay(let dir):
+            let r = ReplayAnalyzer(directory: dir)
+            replay = r
+            _model = StateObject(wrappedValue: PhotoLogModel(analyzer: r))
+        }
+        self.onManualEntry = onManualEntry
+    }
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                switch model.stage {
+                case .picking: pickerView
+                case .analyzing: ProgressView("Reading the photo…").accessibilityIdentifier("analyzing")
+                case .failed(let message): failedView(message)
+                case .review: reviewView
+                }
+            }
+            .navigationTitle("Log from a photo")
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }   // logs nothing
+            .confirmationDialog("Start tonight?", isPresented: $askStartNight, titleVisibility: .visible) {
+                Button("Start tonight") { Task { await app.startNight(hoursAgo: hoursAgo); await commit() } }
+                Button("Cancel", role: .cancel) {}
+            } message: { Text("There is no active night. Your night will start at this drink's time.") }
+        }
+    }
+
+    // MARK: picking
+
+    @ViewBuilder private var pickerView: some View {
+        if let replay {
+            List(replay.photoIds(), id: \.self) { id in
+                Button(id) { Task { await analyzeSaved(id, replay) } }
+                    .accessibilityIdentifier("replayPhoto_\(id)")
+            }
+        } else {
+            VStack(spacing: 16) {
+                PhotosPicker(selection: $pickerItem, matching: .images) { Label("Choose a photo", systemImage: "photo") }
+                    .accessibilityIdentifier("choosePhoto")
+                Text("The photo is shrunk and stripped of location data on this phone before it is sent.")
+                    .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(.horizontal)
+            }
+            .onChange(of: pickerItem) { _, item in
+                guard let item else { return }
+                Task { await analyzeLive(item) }
+            }
+        }
+    }
+
+    private func analyzeLive(_ item: PhotosPickerItem) async {
+        guard let raw = try? await item.loadTransferable(type: Data.self), let jpeg = try? ImagePrep.prepare(raw) else {
+            await model.analyze(AnalysisRequest(jpeg: Data()))   // fails through the same retry/manual path
+            return
+        }
+        await model.analyze(AnalysisRequest(jpeg: jpeg))
+    }
+
+    private func analyzeSaved(_ id: String, _ replay: ReplayAnalyzer) async {
+        let raw = replay.photoURL(for: id).flatMap { try? Data(contentsOf: $0) } ?? Data()
+        let jpeg = (try? ImagePrep.prepare(raw)) ?? raw      // same prep as live; replay ignores the bytes
+        await model.analyze(AnalysisRequest(jpeg: jpeg, photoId: id))
+    }
+
+    // MARK: failure (contract rule 6: never log silently)
+
+    private func failedView(_ message: String) -> some View {
+        VStack(spacing: 16) {
+            Text(message).multilineTextAlignment(.center).padding(.horizontal)
+            Button("Try again") { Task { await model.retry() } }.accessibilityIdentifier("retryButton")
+            Button("Enter it manually") { dismiss(); onManualEntry() }.accessibilityIdentifier("manualButton")
+            Button("Choose another photo") { model.startOver() }
+        }
+    }
+
+    // MARK: review
+
+    private var reviewView: some View {
+        Form {
+            if let badge = model.badgeText {
+                Section { Text(badge).foregroundStyle(.orange).accessibilityIdentifier("badge") }
+            }
+            questionSection
+            Section("Drink (you can correct it)") {
+                TextField("Name", text: edited($model.nameText))
+                TextField("Volume drunk (mL)", text: edited($model.sizeText)).keyboardType(.decimalPad)
+                    .accessibilityIdentifier("reviewSize")
+                TextField("ABV (%)", text: edited($model.abvText)).keyboardType(.decimalPad)
+                    .accessibilityIdentifier("reviewAbv")
+                if let g = model.finalDraft?.grams {
+                    Text(String(format: "%.1f g of alcohol", g)).accessibilityIdentifier("reviewGrams")
+                    if let t = model.standardDrinksText { Text(t).font(.footnote).foregroundStyle(.secondary) }
+                }
+            }
+            Section("When") {
+                Picker("Time", selection: $hoursAgo) {
+                    Text("Now").tag(0.0); Text("1 hour ago").tag(1.0)
+                    Text("2 hours ago").tag(2.0); Text("3 hours ago").tag(3.0)
+                }
+            }
+            if let message = app.errorMessage { Text(message).foregroundStyle(.red).font(.footnote) }
+            Section {
+                Button("Log this drink") { submit() }
+                    .disabled(model.finalDraft == nil).accessibilityIdentifier("logPhotoDrink")
+                if model.draft == nil { Text("Answer the question above to continue.").font(.footnote).foregroundStyle(.secondary) }
+            }
+        }
+    }
+
+    /// Editing a field marks the drink as user-corrected.
+    private func edited(_ b: Binding<String>) -> Binding<String> {
+        Binding(get: { b.wrappedValue }, set: { b.wrappedValue = $0; model.userChangedField() })
+    }
+
+    @ViewBuilder private var questionSection: some View {
+        switch model.question {
+        case .packCount:
+            Section("How many did you drink?") {
+                Stepper("\(model.packCount) of this pack", value: $model.packCount, in: 1...100)
+                    .accessibilityIdentifier("packStepper")
+                Button(model.packConfirmed ? "Count confirmed" : "Confirm \(model.packCount)") { model.packConfirmed = true }
+                    .accessibilityIdentifier("confirmPack")
+                customAmount
+            }
+        case .shotsOrGlasses(let kind):
+            Section(kind == .shot ? "How many shots?" : "How many glasses?") {
+                Stepper(String(format: "%g", model.servings), value: $model.servings, in: 0.5...40, step: 0.5)
+                    .accessibilityIdentifier("servingsStepper")
+                Button(model.servingsConfirmed ? "Confirmed" : "Confirm") { model.servingsConfirmed = true }
+                    .accessibilityIdentifier("confirmServings")
+                customAmount
+            }
+        case .wholeContainer:
+            Section("Amount") {
+                Picker("Amount", selection: $model.lowerChoice) {
+                    Text("Whole container").tag(PhotoLogModel.LowerChoice.whole)
+                    Text("Half").tag(PhotoLogModel.LowerChoice.half)
+                    Text("Custom").tag(PhotoLogModel.LowerChoice.custom)
+                }.pickerStyle(.segmented)
+                if model.lowerChoice == .custom { customField }
+            }
+        case nil:
+            EmptyView()
+        }
+    }
+
+    @ViewBuilder private var customAmount: some View {
+        Toggle("Custom amount instead", isOn: $model.useCustomAmount)
+        if model.useCustomAmount { customField }
+    }
+
+    private var customField: some View {
+        HStack {
+            TextField("Amount", text: $model.customAmountText).keyboardType(.decimalPad)
+            Picker("Unit", selection: $model.customUnit) {
+                ForEach(PhotoLogModel.Unit.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            }.pickerStyle(.segmented).frame(maxWidth: 130)
+        }
+    }
+
+    // MARK: log
+
+    private func submit() {
+        guard let d = model.finalDraft else { return }
+        if app.hasActiveNight { Task { await commit() } }
+        else if d.grams == 0 { app.errorMessage = "This drink has no alcohol, so there is nothing to log." }
+        else { askStartNight = true }
+    }
+
+    private func commit() async {
+        guard let d = model.finalDraft else { return }       // nothing logged until answered
+        if await app.logDraft(d, hoursAgo: hoursAgo) { dismiss() }
+    }
+}
