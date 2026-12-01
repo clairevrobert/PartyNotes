@@ -12,6 +12,24 @@
   choice, not a rules guarantee.
 - Email addresses are never copied into `users/{uid}` (the rules allow only `username`,
   `displayName`, and `createdAt` there).
+- **What other signed-in people can read (Stretch 1, everything new).** Weight and sex stay
+  "never directly readable by anyone else"; the list below is the whole of what is new:
+  - `users/{uid}`: `username`, `displayName`, `createdAt`, by exact `get` (no list or query),
+    for any signed-in user who knows the uid or the username.
+  - `usernames/{name}`: the owner's uid, by exact `get` for any signed-in user. A lookup tells
+    anyone signed in that a username exists.
+  - Your friends list (`friendships`): you and that friend only.
+  - A friend request: the sender and the recipient only. An invite: the recipient and the sender.
+    An invite carries the party code, so the friend learns the code (like sharing it).
+  - `users/{uid}/history/{nightId}`: you, and each of your friends: start time, end time, and
+    the highest level label of each finished night. Nothing else: no BAC number, drinks, grams,
+    circles, weight, sex or email. The label does narrow things down: a friend who knows the
+    typical size of your drinks and sees how high you got could still make a rough guess at
+    your weight. That is covered by the same accepted inference limit as above.
+  - Unfriending removes a friend's access to all your summaries at once.
+- Email and password only: there is no password reset and no email verification, so a lost
+  password is a lost account, and anyone can sign up with someone else's email address (that
+  address is not shown to anyone). Old anonymous accounts are not supported any more.
 - A removed member keeps nothing readable from the circle. They may still delete their own
   old mirror night and drinks, so they can clean up after themselves.
 
@@ -22,6 +40,18 @@
   access is decided on the mirror side by circle membership.
 - That a mirror matches its source. An owner could write a mirror that differs from their
   source night; only the owner's own circles are affected.
+- Friends: that `peakLabel` is true (rules check only the key names, that it is one of the 7
+  labels, and that the source night has ended), that a friend list is complete, and how many
+  friend requests or invites someone sends (no rate limit; blocking is out of scope).
+- Friends: friend requests, friendships and invites have no key allowlist, so a person could
+  put extra text fields in a document they create. Only the two people involved can read them.
+- Usernames: a renamed or deleted username is free at once, so someone else can take it.
+- Account deletion is not offered; rules cannot delete a user's registry name, friendships
+  and summaries together.
+- Summaries: the app writes one when a night ends (in the same batch), and once, per account
+  on a device, for nights that ended before this tier. If you hide a night from friends it is
+  not written back, except that checking in after the night ended rewrites the latest night's
+  summary. Weight edits are not offered in the app yet, so summaries are not recomputed.
 - Mirror night ids are the source night id, so someone could create a mirror at a night id
   before its owner does (ids are random in the app; guessing one is not realistic).
 
@@ -44,6 +74,9 @@
 
 ## Scope
 
-- Friends, feed, post photos, and rideshare are out of scope for the core tier, so check F's
-  "a non-friend cannot read the feed" has no rules test yet (see docs/SCOPE_LOG.md).
+- Friends, usernames, invites and night summaries are Stretch 1 and are built. The feed and
+  post photos (Stretch 2 and 3) and rideshare are not, so check F's "a non-friend cannot read
+  the feed" still has no rules test; the friend check it will use is tested through the
+  night summaries (see docs/SCOPE_LOG.md).
+- Check B (image identification) is waived for Stretch 1 by Claire: no replay files exist yet.
 - Storage rules make drink photos owner-only but do not check file size or content type.

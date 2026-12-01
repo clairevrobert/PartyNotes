@@ -1,44 +1,35 @@
 import SwiftUI
 import FirebaseAuth
 
-/// Signs in (Auth emulator in Debug), then shows onboarding or the home screen.
+/// Email and password sign-in (Auth emulator in Debug), a username gate, then onboarding or home.
+/// Each state has its own NavigationStack, so signing out from a pushed page (Settings) discards
+/// that stack and lands on the sign-in screen.
 struct ContentView: View {
-    @State private var model: AppModel?
-    @State private var signInError: String?
+    @StateObject private var session = SessionModel()
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        NavigationStack {
-            if let model {
-                Root().environmentObject(model)
-                    .onChange(of: scenePhase) { _, phase in
-                        if phase == .active { Task { await model.refresh() } }
-                    }
-            } else if let signInError {
-                Text(signInError).font(.footnote).padding()
-            } else {
-                ProgressView("Signing in…")
+        Group {
+            switch session.state {
+            case .loading:
+                NavigationStack { ProgressView("Signing in…").tint(Theme.cyan) }
+            case .signedOut:
+                NavigationStack { AuthView() }
+            case .needsUsername:
+                NavigationStack { UsernameGateView() }
+            case .ready(let model):
+                NavigationStack {
+                    Root().environmentObject(model)
+                        .onChange(of: scenePhase) { _, phase in
+                            if phase == .active { Task { await model.refresh() } }
+                        }
+                }
             }
         }
-        .task { await signIn() }
-    }
-
-    private func signIn() async {
-        guard model == nil else { return }
-        #if DEBUG
-        // UI tests pass this flag so each run starts as a brand-new emulator user.
-        if ProcessInfo.processInfo.arguments.contains("-uiTestFreshUser") {
-            try? Auth.auth().signOut()
-        }
-        #endif
-        do {
-            let user = try await Auth.auth().signInAnonymously().user
-            let m = AppModel(store: FirestorePartyStore(uid: user.uid), uid: user.uid)
-            model = m
-            await m.load()
-        } catch {
-            signInError = "Sign-in failed: \(error.localizedDescription)"
-        }
+        .environmentObject(session)
+        .task { await session.start() }
+        .tint(Theme.pink)
+        .preferredColorScheme(.dark)
     }
 }
 

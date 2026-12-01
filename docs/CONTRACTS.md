@@ -209,8 +209,9 @@ exactly (5 and 5.0 are equal). Report packaged and unlabeled drinks separately.
 
 ## 3. Firestore data model
 
-Core tier only. Do not create friends, feed, or post-photo collections until the stretch
-tiers begin.
+The core tier is below. Stretch 1 (friends, usernames, invites, night summaries) is added in
+"Stretch 1" at the end of this section (approved by Claire, Dec 1, 2026). Do not create feed or
+post-photo collections until Stretch 2 begins.
 
 ### The idea
 
@@ -329,7 +330,7 @@ path.
 
 | Data | Who can read | Who can write |
 | --- | --- | --- |
-| `users/{uid}` | Any signed-in user | Owner |
+| `users/{uid}` | Any signed-in user, **get only** (one document by uid; no list or query). Changed Dec 1, 2026 by Claire's one-time approval, for friend search. | Owner |
 | `users/{uid}/private/profile` | Owner only | Owner only |
 | `users/{uid}/nights/**` | Owner only | Owner only |
 | `circles/{circleId}` | Members | Create: any signed-in user as `creatorUid`. No deletes. |
@@ -365,6 +366,81 @@ the circle is ended, one open night means active, removed members are ignored, 3
 after creation means ended, and the mirror batch contains the source plus one mirror per
 circle.
 
+### Stretch 1: usernames, friends, invites, night summaries
+
+Approved by Claire, Dec 1, 2026 (agent applied it at her request; source: docs/proposals/stretch1-friends.md).
+Blocking is out of scope. Request spam cannot be rate-limited by rules (LIMITATIONS).
+
+| Path | Fields | Notes |
+| --- | --- | --- |
+| `usernames/{username}` | `uid`, `createdAt` | Registry. The document ID is the lowercase username, so it is unique in the whole system. `createdAt` is the server time. |
+| `users/{uid}/friendRequests/{fromUid}` | `fromUid`, `createdAt` | Incoming friend request to `uid`. |
+| `friendships/{pairId}` | `uids` (the two uids), `createdAt` | `pairId` = the two uids sorted ascending and joined with `_`. One document per friendship. |
+| `users/{uid}/invites/{circleId}` | `fromUid`, `createdAt` | Invite to a circle, sent by a circle member who is the recipient's friend. |
+| `users/{uid}/history/{nightId}` | `startedAt`, `endedAt`, `peakLabel` | **Friends-readable summary** of one finished night. Same `nightId` as the source. `peakLabel` is one of `sober, buzzed, tipsy, drunk, veryDrunk, blackoutRisk, dangerous`. No BAC number, drinks, grams, circles, weight, sex, or email. |
+
+| Data | Who can read | Who can write |
+| --- | --- | --- |
+| `usernames/{name}` | Any signed-in user, **get only** (no list or query) | Create: the owner (`uid == me`), only if the ID is 3 to 20 characters from `a-z 0-9 _`, `createdAt == request.time`, and `users/{me}.username` is set to this name in the same batch. Delete: the owner of that name. No updates. |
+| `users/{uid}` `username` field | (as the `users/{uid}` row) | If present it must match a registry document owned by the writer, in the same batch. |
+| `users/{uid}/friendRequests/{from}` | The recipient and the sender | Create: only the sender (`from == me`, `uid != me`), and the two are not already friends. Delete: the recipient (decline) or the sender (cancel). No updates. |
+| `friendships/{pairId}` | The two people. A query must be `uids array-contains me`. | Create: only by the person who received the request (`me` is in `uids`, `pairId` is correct, the request from the other person to me exists). Delete: either person. No updates. |
+| `users/{uid}/invites/{circleId}` | The recipient and the sender | Create: a current member of that circle, the circle under 3 days old, and a friendship with `uid`. Delete: the recipient or the sender. No updates. |
+| `users/{uid}/history/{nightId}` | The owner, and anyone in a friendship with `uid` | Owner only, only if the source night has `endedAt` set (checked after the batch). Keys limited to `startedAt, endedAt, peakLabel`. |
+
+Behavior:
+- **Username:** required. Lowercase `a-z 0-9 _`, 3 to 20 characters. Renaming is allowed: one batch
+  deletes the old registry document and creates the new one, so the old name is freed at once.
+- **Friend search:** the user types an exact username. The app reads `usernames/{name}`, then
+  `users/{uid}`. No search-as-you-type and no list.
+- **Request, accept:** a request creates `users/{them}/friendRequests/{me}`. Accepting is one batch:
+  create `friendships/{pairId}` and delete the request. If both people have sent a request, it counts
+  as an accept. Unfriend: either person deletes the friendship; it takes effect for both at once.
+- **A friendship adds no read access** to the private profile, source nights, drinks, drink photos,
+  circle mirrors, or circles. A friend reads only the public `username` and `displayName` (which any
+  signed-in user can get by uid) and the friend's `history` documents.
+- **Night summary:** when a night ends (button or inactivity), the owner's device writes
+  `history/{nightId}` in the same batch as the end-of-night write. `peakLabel` is the highest level the
+  night reached, computed with BACKit at each drink time (a peak can only occur when a drink is added).
+  Nothing is published while the night is running. Nights that ended before this tier are written on
+  the first app open. The owner can delete a summary, which hides that night from friends. If weight or
+  sex changes, summaries are rewritten with the same retroactive recompute as snapshots.
+- **Profile page:** your own page lists your finished nights from your own data (date, level, drinks
+  and grams, circles the night was shared with). A friend's page shows only that friend's `history`
+  documents (date, start and end time, highest level). A circle is listed only if a night was shared
+  with it, and circles have no name, only the party code.
+- **Invites:** any circle member can invite a friend while the circle is under 3 days old. The friend
+  taps Join, which uses the existing join rule, so a removed person still cannot rejoin.
+- Rules cannot check that `peakLabel` is true, or that the friend list is complete.
+
+Stretch 1 emulator tests (S1-n). Each allow has its nearest deny:
+1. A user can claim a username together with `users/{uid}.username` in one batch.
+2. A second user cannot claim a name that exists.
+3. A registry document with someone else's `uid` is rejected.
+4. A registry document without the matching `users/{uid}.username`, and a `username` without a registry document, are rejected.
+5. A name with uppercase, under 3 or over 20 characters, or other characters is rejected.
+6. Exact `get` of `usernames/{name}` works for a signed-in user; a list or query, and a signed-out get, fail.
+7. The owner can delete a registry document; another user cannot; nobody can update one.
+8. Renaming in one batch works and frees the old name; taking someone else's name in that batch fails.
+9. A registry `createdAt` other than the server time is rejected.
+10. `get users/{uid}` works for a signed-in user; listing or querying `users` fails.
+11. A user can send a request; both people can read it; a third person cannot.
+12. A forged `fromUid`, a request to yourself, and a request in another person's name are rejected.
+13. The recipient can accept (friendship created, request deleted in one batch).
+14. The sender cannot create the friendship; a third person cannot; a wrong `pairId` or `uids` is rejected; a friendship with no request is rejected.
+15. Both friends can read the friendship and query `uids array-contains me`; a third person cannot read it, and a query for someone else's friendships fails.
+16. Either friend can unfriend; a third person cannot; nobody can update a friendship.
+17. Decline (recipient delete) and cancel (sender delete) work; a third person cannot delete.
+18. A request to someone who is already a friend is rejected.
+19. Crossing requests end as one friendship.
+20. The owner can create a night summary for an ended night; nobody else can, including a friend; a summary for a night still running is rejected.
+21. A friend can read and list a friend's summaries; a non-friend, a person who only sent a request, and a former friend cannot.
+22. A friend cannot read the private profile, source nights and drinks, circle mirrors, or circles (the friendship grants nothing else).
+23. A summary with any key other than `startedAt, endedAt, peakLabel`, or a `peakLabel` outside the 7 values, is rejected.
+24. Only the owner can update or delete a summary.
+25. A circle member can invite a friend; a non-friend cannot be invited; a non-member cannot invite; a third person cannot read the invite; no invite once the circle is 3 days old; the recipient and the sender can delete it.
+26. An invited person who was removed from the circle still cannot join.
+
 ---
 
 ## 4. Known privacy limit (decided: option a)
@@ -384,15 +460,22 @@ provides one, but only `displayName` is stored in `users/{uid}`.
 
 ## 5. Sign-in
 
-Google sign-in through Firebase Authentication (the Google provider with the iOS Google
-Sign-In SDK). The user's `displayName` comes from their Google profile and can be edited.
-Tests and the replay demo use fake accounts on the Firebase Auth Emulator, so graders do
-not need Google accounts. A seed script (in `firebase/`) creates Alice, Bob, and a third
-non-friend member for the demo and the rules tests.
+Email and password through Firebase Authentication (changed Dec 1, 2026 by Claire; before this it
+said Google sign-in, and the app used anonymous sign-in). The sign-up screen asks for email,
+password, display name and username. It creates the account, then claims the username in one batch
+(see `usernames` in section 3). If the username is taken, the account exists and the app keeps the
+user on a "pick another username" screen until a claim succeeds; the rest of the app is blocked until
+then. Sign-in uses the same screen. Sign out is in Settings. No password reset and no email
+verification in this tier. Anonymous sign-in is removed. The email address stays in Firebase Auth only
+and is never copied into any Firestore document. `displayName` is entered at sign-up and can be edited.
+Tests and the replay demo use fake accounts on the Firebase Auth Emulator, so graders do not need real
+accounts. A seed script (in `firebase/`) creates Alice, Bob, and a third non-friend member, with
+passwords, for the demo and the rules tests.
 
 ---
 
 ## 6. Not covered yet (stretch tiers)
 
-Friends and usernames, the feed, post photos, friends-only visibility, scheduled photo
-deletion, and rideshare links. Add their contracts here before starting each one.
+Stretch 1 is covered in section 3. Not covered yet: the feed, post photos, friends-only visibility of
+feed and profile photos, scheduled photo deletion, and rideshare links. Add their contracts here
+before starting each one.

@@ -16,27 +16,32 @@ struct OnboardingView: View {
                 TextField("Weight (lb)", text: $weightText)
                     .keyboardType(.decimalPad)
                     .accessibilityIdentifier("weightField")
+                    .nightRow()
                 Picker("Sex", selection: $sex) {
                     Text("Male").tag(Sex.male)
                     Text("Female").tag(Sex.female)
                 }
                 .pickerStyle(.segmented)
                 .accessibilityIdentifier("sexPicker")
+                .nightRow()
             } header: {
                 Text("About you")
             } footer: {
                 Text("Used only to estimate your level. Saved privately to your account; never shown to anyone else. Any positive weight works.")
             }
             if let message = model.errorMessage {
-                Text(message).foregroundStyle(.red).font(.footnote)
+                Text(message).foregroundStyle(Theme.danger).font(.footnote).plainRow()
             }
             Button("Continue") {
                 saving = true
                 Task { await model.completeOnboarding(weightText: weightText, sex: sex); saving = false }
             }
             .disabled(!weightValid || saving)
+            .buttonStyle(NeonButtonStyle())
+            .plainRow()
             .accessibilityIdentifier("continueButton")
         }
+        .nightScreen()
         .navigationTitle("Welcome")
     }
 }
