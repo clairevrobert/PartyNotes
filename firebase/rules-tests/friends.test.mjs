@@ -94,6 +94,12 @@ describe('usernames registry', () => {
     await assertSucceeds(claim(BOB, 'zed')); // nearest allow: own uid
   });
 
+  it('[S1-3] a standalone registry document with someone else\'s uid is rejected, even when my profile already names it', async () => {
+    await seedUser(BOB, 'zed'); // BOB\'s profile already says zed, so only the registry uid check can stop this
+    await assertFails(setDoc(doc(as(BOB), 'usernames', 'zed'), { uid: ALICE, createdAt: serverTimestamp() }));
+    await assertSucceeds(setDoc(doc(as(BOB), 'usernames', 'zed'), { uid: BOB, createdAt: serverTimestamp() }));
+  });
+
   it('[S1-4] a registry document without the matching users/{uid}.username, and a username without a registry document, are rejected', async () => {
     await seedUser(ALICE, 'old_name');
     // registry alone
@@ -196,6 +202,9 @@ describe('friend requests and friendships', () => {
     await assertFails(accept(BOB, ALICE, { uids: [ALICE, CAROL] })); // uids do not match the id
     await assertFails(accept(BOB, ALICE, { uids: [ALICE, BOB, CAROL] }));
     await assertFails(accept(BOB, CAROL));                         // no request from CAROL
+    // CAROL holds a request from ALICE; she still cannot make ALICE and BOB friends.
+    await seedRequest(ALICE, CAROL);
+    await assertFails(setDoc(doc(as(CAROL), 'friendships', pairId(ALICE, BOB)), { uids: [ALICE, BOB], createdAt: serverTimestamp() }));
     await assertSucceeds(accept(BOB, ALICE));                      // nearest allow
   });
 
