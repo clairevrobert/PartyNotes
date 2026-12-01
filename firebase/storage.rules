@@ -1,7 +1,13 @@
 rules_version = '2';
-// PLACEHOLDER (Phase 0): deny everything. Real rules arrive in a later phase.
+// PartyNotes Storage rules, core tier (docs/CONTRACTS.md section 3 "Storage").
+// Drink photos are private to their owner and used only for AI analysis. Everything else is
+// denied. Tested by scripts/run_rules_tests.sh.
 service firebase.storage {
   match /b/{bucket}/o {
+    match /drinkPhotos/{uid}/{nightId}/{file} {
+      allow read, write: if request.auth != null && request.auth.uid == uid
+                         && file.matches('.+[.]jpg');
+    }
     match /{allPaths=**} {
       allow read, write: if false;
     }

@@ -1,9 +1,145 @@
 rules_version = '2';
-// PLACEHOLDER (Phase 0): deny everything. Real rules arrive in Phase 5.
+// PartyNotes Firestore rules, core tier. The spec is docs/CONTRACTS.md section 3 ("Access
+// rules", "Behavior rules") plus Claire's Phase 5 decisions in docs/DECISIONS.md.
+// Tested by scripts/run_rules_tests.sh (checks C and F).
+//
+// What rules CANNOT enforce (the app does, see docs/LIMITATIONS.md): one active night per
+// user, member counts / "everyone ended" circle end, and the contents of circleIds on the
+// source night (mirror access is checked on the mirror side, so a wrong circleIds exposes
+// nothing).
 service cloud.firestore {
-  match /databases/{database}/documents {
-    match /{document=**} {
-      allow read, write: if false;
+  match /databases/{db}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function circlePath(c) { return /databases/$(db)/documents/circles/$(c); }
+    function isMember(c, uid) { return exists(/databases/$(db)/documents/circles/$(c)/members/$(uid)); }
+    function isCreator(c) { return get(circlePath(c)).data.creatorUid == me(); }
+    function circleCreated(c) { return get(circlePath(c)).data.createdAt; }
+    function circleYoung(c) { return request.time < circleCreated(c) + duration.value(3, 'd'); }
+    function nightStartOk(c, started) { return started >= circleCreated(c) - duration.value(12, 'h'); }
+
+    // The same instant, give or take 1 s. Timestamps round-trip through a Swift Date, which can
+    // change the last microsecond; an unchanged value must not count as an edit.
+    function sameTime(a, b) {
+      return a <= b + duration.value(1, 's') && a >= b - duration.value(1, 's');
+    }
+    function startedAtOk(started) {   // Start Night / moving the start (CONTRACTS "Start Night")
+      return started <= request.time && started >= request.time - duration.value(6, 'h');
+    }
+
+    // ---- Users: public profile, private profile, source nights and drinks -------------------
+    match /users/{uid} {
+      allow read: if signedIn();
+      // Only these keys: weight, sex and email can never end up in the public profile.
+      allow create, update: if signedIn() && me() == uid
+                            && request.resource.data.keys().hasOnly(['username', 'displayName', 'createdAt']);
+      allow delete: if signedIn() && me() == uid;
+
+      match /private/{doc} {
+        allow read, write: if signedIn() && me() == uid;
+      }
+
+      match /nights/{n} {
+        allow read, delete: if signedIn() && me() == uid;
+        allow create: if signedIn() && me() == uid && startedAtOk(request.resource.data.startedAt);
+        // The 6 h limit applies when startedAt changes; every other write of a long night
+        // (drink, end, check-in, snapshot) resends the same startedAt and must still pass.
+        allow update: if signedIn() && me() == uid
+                      && (sameTime(request.resource.data.startedAt, resource.data.startedAt)
+                          || startedAtOk(request.resource.data.startedAt));
+
+        match /drinks/{d} {
+          function night() { return getAfter(/databases/$(db)/documents/users/$(uid)/nights/$(n)).data; }
+          function timeInBounds() {
+            return request.resource.data.time <= request.time + duration.value(5, 'm')
+                && request.resource.data.time >= request.time - duration.value(6, 'h')
+                && request.resource.data.time >= night().startedAt;
+          }
+          allow read, delete: if signedIn() && me() == uid;
+          // Adding a drink: time limits, never before the night's start, never to an ended night.
+          allow create: if signedIn() && me() == uid && timeInBounds()
+                        && night().get('endedAt', null) == null;
+          // Editing keeps the time unless it is moved; a moved time must meet the limits.
+          allow update: if signedIn() && me() == uid
+                        && (sameTime(request.resource.data.time, resource.data.time) || timeInBounds());
+        }
+      }
+    }
+
+    // ---- Circles ---------------------------------------------------------------------------
+    match /circles/{c} {
+      allow read: if signedIn() && isMember(c, me());
+      // createdAt must be the server time, or a creator could backdate it past the 3-day
+      // and 12 h checks. No updates, no deletes.
+      allow create: if signedIn()
+                    && request.resource.data.creatorUid == me()
+                    && request.resource.data.createdAt == request.time;
+
+      match /members/{uid} {
+        allow read: if signedIn() && isMember(c, me());
+        // Join: self, circle exists, not removed, under 3 days old. existsAfter/getAfter so
+        // the creator's circle and member docs can be one batch.
+        allow create: if signedIn() && me() == uid
+                      && existsAfter(circlePath(c))
+                      && !exists(/databases/$(db)/documents/circles/$(c)/removed/$(uid))
+                      && request.time < getAfter(circlePath(c)).data.createdAt + duration.value(3, 'd');
+        // Leave (self) or remove (creator).
+        allow delete: if signedIn() && (me() == uid || isCreator(c));
+      }
+
+      match /removed/{uid} {
+        allow read, write: if signedIn() && isCreator(c);
+      }
+
+      // Mirrors. Writes need ownership, current membership, a circle under 3 days old, and a
+      // night start no earlier than 12 h before the circle was created. Owners may always
+      // DELETE their own mirror, even after leaving or being removed (Claire, Phase 5).
+      match /nights/{n} {
+        function mirrorFieldsOk() {
+          return request.resource.data.keys().hasOnly(
+            ['ownerUid', 'startedAt', 'lastActivityAt', 'endedAt', 'endReason', 'checkedInAt', 'snapshot']);
+        }
+        function mirrorWriteOk() {
+          return signedIn()
+              && request.resource.data.ownerUid == me()
+              && isMember(c, me())
+              && circleYoung(c)
+              && nightStartOk(c, request.resource.data.startedAt)
+              && request.resource.data.startedAt <= request.time
+              && mirrorFieldsOk();
+        }
+        allow read: if signedIn() && isMember(c, me());
+        allow create: if mirrorWriteOk();
+        // resource.data.ownerUid too: otherwise a member could take over another member's mirror.
+        allow update: if mirrorWriteOk() && resource.data.ownerUid == me();
+        allow delete: if signedIn() && resource.data.ownerUid == me();
+
+        match /drinks/{d} {
+          function night() { return getAfter(/databases/$(db)/documents/circles/$(c)/nights/$(n)).data; }
+          function mirrorDrinkFieldsOk() {
+            return request.resource.data.keys().hasOnly(['time', 'name', 'drinkType', 'sizeMl', 'abvPercent', 'flag']);
+          }
+          // Copying old drinks into a new mirror (attach/join) is allowed, so only the future
+          // bound and the night's start apply here; the 6 h bound is on the source drink.
+          function mirrorTimeOk() {
+            return request.resource.data.time <= request.time + duration.value(5, 'm')
+                && request.resource.data.time >= night().startedAt;
+          }
+          function mirrorDrinkWriteOk() {
+            return signedIn() && isMember(c, me())
+                && night().ownerUid == me()
+                && circleYoung(c)
+                && mirrorDrinkFieldsOk();
+          }
+          allow read: if signedIn() && isMember(c, me());
+          allow create: if mirrorDrinkWriteOk() && mirrorTimeOk();
+          allow update: if mirrorDrinkWriteOk()
+                        && (sameTime(request.resource.data.time, resource.data.time) || mirrorTimeOk());
+          allow delete: if signedIn()
+                        && get(/databases/$(db)/documents/circles/$(c)/nights/$(n)).data.ownerUid == me();
+        }
+      }
     }
   }
 }
