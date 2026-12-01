@@ -92,9 +92,11 @@ public enum Friends {
 // MARK: invites
 
 public enum Invites {
-    public static func inviteWrite(from: String, to: String, circleId: String, circleName: String? = nil) -> FirestoreWrite {   // RED STUB: circleName ignored
-        FirestoreWrite(path: "users/\(to)/invites/\(circleId)", op: .set,
-                       fields: ["fromUid": .string(from), "createdAt": .serverTimestamp])
+    /// `circleName` rides along when the circle has one (the rules check it matches the circle).
+    public static func inviteWrite(from: String, to: String, circleId: String, circleName: String? = nil) -> FirestoreWrite {
+        var fields: [String: FieldValue] = ["fromUid": .string(from), "createdAt": .serverTimestamp]
+        if let circleName { fields["circleName"] = .string(circleName) }
+        return FirestoreWrite(path: "users/\(to)/invites/\(circleId)", op: .set, fields: fields)
     }
     public static func deleteWrite(me: String, circleId: String) -> FirestoreWrite {
         FirestoreWrite(path: "users/\(me)/invites/\(circleId)", op: .delete)

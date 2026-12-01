@@ -4,6 +4,7 @@ rules_version = '2';
 // Tested by scripts/run_rules_tests.sh (checks C and F).
 //
 // Stretch 1 (usernames, friends, invites, night summaries) is CONTRACTS section 3 "Stretch 1".
+// Stretch 1b (circle names, trophies, invite circle names) is "Stretch 1b" in the same section.
 //
 // What rules CANNOT enforce (the app does, see docs/LIMITATIONS.md): one active night per
 // user, member counts / "everyone ended" circle end, and the contents of circleIds on the
@@ -68,8 +69,16 @@ service cloud.firestore {
       match /invites/{c} {
         allow read: if signedIn() && me() == uid;
         allow get: if signedIn() && resource.data.fromUid == me();
+        // Stretch 1b: an optional circleName, which must be the circle's real name (not forgeable).
+        function inviteFieldsOk() {
+          return request.resource.data.keys().hasOnly(['fromUid', 'createdAt', 'circleName'])
+              && (!('circleName' in request.resource.data)
+                  || (request.resource.data.circleName is string
+                      && request.resource.data.circleName == get(circlePath(c)).data.get('name', null)));
+        }
         allow create: if signedIn() && uid != me()
                       && request.resource.data.fromUid == me()
+                      && inviteFieldsOk()
                       && isMember(c, me()) && circleYoung(c) && areFriends(me(), uid);
         allow delete: if signedIn() && (me() == uid || resource.data.fromUid == me());
       }
@@ -85,6 +94,26 @@ service cloud.firestore {
         }
         allow read: if signedIn() && (me() == uid || areFriends(me(), uid));
         allow create, update: if signedIn() && me() == uid && historyOk();
+        allow delete: if signedIn() && me() == uid;
+      }
+
+      // Stretch 1b: trophies. One per night and trophy (id = nightId_trophyId), create-only, the
+      // owner writes, friends read. Rules cannot check that a trophy is true (LIMITATIONS).
+      match /trophies/{a} {
+        function trophyOk() {
+          let d = request.resource.data;
+          return d.keys().hasOnly(['trophyId', 'nightId', 'earnedAt'])
+              && d.keys().hasAll(['trophyId', 'nightId', 'earnedAt'])
+              && d.trophyId in ['untouched_liver', 'hydro_homie', 'buzzing_for_joy', 'goldilocks_zone',
+                                'heavyweight_champion', 'speedrunner', 'early_checkout',
+                                'cinderella_award', 'last_call_legend']
+              && d.nightId is string
+              && a == d.nightId + '_' + d.trophyId
+              && d.earnedAt == request.time
+              && getAfter(/databases/$(db)/documents/users/$(uid)/nights/$(d.nightId)).data.get('endedAt', null) != null;
+        }
+        allow read: if signedIn() && (me() == uid || areFriends(me(), uid));
+        allow create: if signedIn() && me() == uid && trophyOk();   // no updates
         allow delete: if signedIn() && me() == uid;
       }
 
@@ -148,9 +177,15 @@ service cloud.firestore {
       allow read: if signedIn() && isMember(c, me());
       // createdAt must be the server time, or a creator could backdate it past the 3-day
       // and 12 h checks. No updates, no deletes.
+      // Stretch 1b: name is required on new circles, 1 to 40 characters (older circles have none).
       allow create: if signedIn()
+                    && request.resource.data.keys().hasOnly(['creatorUid', 'createdAt', 'name'])
+                    && request.resource.data.keys().hasAll(['creatorUid', 'createdAt', 'name'])
                     && request.resource.data.creatorUid == me()
-                    && request.resource.data.createdAt == request.time;
+                    && request.resource.data.createdAt == request.time
+                    && request.resource.data.name is string
+                    && request.resource.data.name.size() >= 1
+                    && request.resource.data.name.size() <= 40;
 
       match /members/{uid} {
         allow read: if signedIn() && isMember(c, me());

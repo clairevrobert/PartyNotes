@@ -91,10 +91,18 @@ public struct NightSource: Equatable {
     }
 }
 
-/// Circle names (CONTRACTS section 3 "Stretch 1b"). RED STUB: returns "" until implemented.
+/// Circle names (CONTRACTS section 3 "Stretch 1b"): 1 to 40 characters, never blank.
 public enum CircleNaming {
     public static let maxLength = 40
-    public static func resolve(custom: String?, creatorName: String) -> String { "" }
+
+    /// A custom name trimmed and cut to 40 characters, or "<creator>’s Party Circle" when it is blank.
+    public static func resolve(custom: String?, creatorName: String) -> String {
+        let trimmed = (custom ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isEmpty { return String(trimmed.prefix(maxLength)) }
+        let creator = creatorName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let base = creator.isEmpty ? "Party Circle" : "\(creator)’s Party Circle"
+        return String(base.prefix(maxLength))
+    }
 }
 
 public enum CircleRules {
@@ -125,9 +133,10 @@ public enum CircleRules {
 
     /// circles/{code} plus the creator's members/{uid}, to be committed as one batch.
     public static func create(code: String, creatorUid: String, displayName: String,
-                              name: String? = nil) -> [FirestoreWrite] {   // RED STUB: `name` is ignored
+                              name: String? = nil) -> [FirestoreWrite] {
         [FirestoreWrite(path: "circles/\(code)", op: .create,
-                        fields: ["creatorUid": .string(creatorUid), "createdAt": .serverTimestamp]),
+                        fields: ["creatorUid": .string(creatorUid), "createdAt": .serverTimestamp,
+                                 "name": .string(CircleNaming.resolve(custom: name, creatorName: displayName))]),
          FirestoreWrite(path: "circles/\(code)/members/\(creatorUid)", op: .create,
                         fields: ["displayName": .string(displayName), "joinedAt": .serverTimestamp])]
     }
