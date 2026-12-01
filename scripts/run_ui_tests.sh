@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # All app UI tests (Phase 2 single-user flow and Phase 4 party flow) against an isolated
-# emulator (Auth 9599, Firestore 8580, rules firebase/phase4.rules). A running emulator on
+# emulator (Auth 9599, Firestore 8580, rules firebase/firestore.rules). A running emulator on
 # 9099 and 8080 is untouched. No Gemini or Firebase credentials needed.
 # Boot the simulator first (xcrun simctl bootstatus <id> -b); set PN_SIM_DESTINATION to pick one.
 set -euo pipefail
@@ -9,9 +9,9 @@ fb="$root/firebase/node_modules/.bin/firebase"
 dest="${PN_SIM_DESTINATION:-platform=iOS Simulator,name=iPhone 17 Pro}"
 project="$(plutil -extract PROJECT_ID raw "$root/ios/PartyNotes/GoogleService-Info.plist")"
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
-cp "$root/firebase/phase4.rules" "$tmp/phase4.rules"
+cp "$root/firebase/firestore.rules" "$tmp/firestore.rules"
 cat > "$tmp/firebase.json" <<'JSON'
-{ "firestore": { "rules": "phase4.rules" },
+{ "firestore": { "rules": "firestore.rules" },
   "emulators": { "auth": { "host": "127.0.0.1", "port": 9599 },
                  "firestore": { "host": "127.0.0.1", "port": 8580 },
                  "ui": { "enabled": false }, "singleProjectMode": true } }
