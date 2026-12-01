@@ -27,6 +27,27 @@ enum AccountError: LocalizedError {
     }
 }
 
+extension AccountStore {
+    /// Plain-words text for what Firebase Auth returns (weak password, email taken, wrong password...).
+    /// Anything unrecognized falls back to Firebase's own description.
+    static func message(for error: Error) -> String {
+        let ns = error as NSError
+        guard ns.domain == AuthErrorDomain, let code = AuthErrorCode(rawValue: ns.code) else {
+            return error.localizedDescription
+        }
+        switch code {
+        case .weakPassword: return "That password is too weak. Use at least 6 characters."
+        case .emailAlreadyInUse: return "That email already has an account. Try signing in."
+        case .invalidEmail: return "That email address doesn't look right."
+        case .wrongPassword, .invalidCredential, .userNotFound: return "Wrong email or password."
+        case .userDisabled: return "This account has been disabled."
+        case .networkError: return "No connection. Check your network and try again."
+        case .tooManyRequests: return "Too many tries. Wait a moment and try again."
+        default: return error.localizedDescription
+        }
+    }
+}
+
 /// Email and password sign-in plus the username registry (CONTRACTS section 5 and section 3, "Stretch 1").
 /// The email stays in Firebase Auth. Only displayName and username go into Firestore.
 enum AccountStore {

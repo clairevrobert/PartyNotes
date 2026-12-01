@@ -80,14 +80,6 @@ struct HomeView: View {
                     .accessibilityIdentifier("partyLink")
                     .nightRow()
             }
-            Section("You and friends") {
-                NavigationLink("Friends") { FriendsView(friends: model.friends).environmentObject(model) }
-                    .accessibilityIdentifier("friendsLink")
-                    .nightRow()
-                NavigationLink("My profile") { ProfileView().environmentObject(model) }
-                    .accessibilityIdentifier("profileLink")
-                    .nightRow()
-            }
             Section("Tonight") {
                 if model.hasActiveNight {
                     Button("End the night", role: .destructive) { confirmEnd = true }
@@ -104,6 +96,14 @@ struct HomeView: View {
                         .accessibilityIdentifier("checkedInLabel")
                         .nightRow()
                 }
+            }
+            Section("You and friends") {
+                NavigationLink("Friends") { FriendsView(friends: model.friends).environmentObject(model) }
+                    .accessibilityIdentifier("friendsLink")
+                    .nightRow()
+                NavigationLink("My profile") { ProfileView().environmentObject(model) }
+                    .accessibilityIdentifier("profileLink")
+                    .nightRow()
             }
         }
         .nightScreen()

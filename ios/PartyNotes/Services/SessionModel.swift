@@ -49,7 +49,7 @@ final class SessionModel: ObservableObject {
             errorMessage = nil
             if case .ready(let m) = state { m.account.username = raw.trimmingCharacters(in: .whitespaces).lowercased() }
             else { await enter(uid: uid) }
-        } catch { errorMessage = error.localizedDescription }
+        } catch { errorMessage = AccountStore.message(for: error) }
     }
 
     func signOut() {
@@ -65,7 +65,7 @@ final class SessionModel: ObservableObject {
             errorMessage = info.username == nil
                 ? "Your account is ready, but that username is taken or not allowed. Pick another." : nil
             await route(info)
-        } catch { errorMessage = error.localizedDescription }
+        } catch { errorMessage = AccountStore.message(for: error) }
     }
 
     private func enter(uid: String) async {

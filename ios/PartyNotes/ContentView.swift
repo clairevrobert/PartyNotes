@@ -2,24 +2,28 @@ import SwiftUI
 import FirebaseAuth
 
 /// Email and password sign-in (Auth emulator in Debug), a username gate, then onboarding or home.
+/// Each state has its own NavigationStack, so signing out from a pushed page (Settings) discards
+/// that stack and lands on the sign-in screen.
 struct ContentView: View {
     @StateObject private var session = SessionModel()
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        NavigationStack {
+        Group {
             switch session.state {
             case .loading:
-                ProgressView("Signing in…").tint(Theme.cyan)
+                NavigationStack { ProgressView("Signing in…").tint(Theme.cyan) }
             case .signedOut:
-                AuthView()
+                NavigationStack { AuthView() }
             case .needsUsername:
-                UsernameGateView()
+                NavigationStack { UsernameGateView() }
             case .ready(let model):
-                Root().environmentObject(model)
-                    .onChange(of: scenePhase) { _, phase in
-                        if phase == .active { Task { await model.refresh() } }
-                    }
+                NavigationStack {
+                    Root().environmentObject(model)
+                        .onChange(of: scenePhase) { _, phase in
+                            if phase == .active { Task { await model.refresh() } }
+                        }
+                }
             }
         }
         .environmentObject(session)

@@ -28,11 +28,10 @@ struct AuthView: View {
             }
             Section {
                 TextField("Email", text: $email)
-                    .keyboardType(.emailAddress).textContentType(.username)
+                    .keyboardType(.emailAddress)
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
                     .accessibilityIdentifier("authEmail").nightRow()
                 SecureField("Password (6 or more characters)", text: $password)
-                    .textContentType(signingUp ? .newPassword : .password)
                     .accessibilityIdentifier("authPassword").nightRow()
                 if signingUp {
                     TextField("Display name", text: $displayName)
