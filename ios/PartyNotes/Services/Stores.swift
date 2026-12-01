@@ -2,6 +2,7 @@ import Foundation
 import FirebaseFirestore
 import BACKit
 import NightKit
+import AnalysisKit
 
 /// Persistence boundary so the model can be driven without Firebase.
 protocol PartyStore {

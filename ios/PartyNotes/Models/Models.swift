@@ -1,5 +1,6 @@
 import Foundation
 import BACKit
+import AnalysisKit
 
 /// Weight and sex. Lives only at users/{uid}/private/profile. Never log or print.
 struct Profile {
@@ -18,8 +19,7 @@ extension Sex {
     }
 }
 
-enum GramsBasis: String { case ai, standardDefault = "standard_default", user }
-enum DrinkFlag: String { case none, lowConfidence = "low_confidence", unsure }
+// GramsBasis and DrinkFlag live in AnalysisKit (same cases and raw values as before).
 
 /// One logged drink (docs/CONTRACTS.md section 3, users/{uid}/nights/{id}/drinks/{id}).
 struct LoggedDrink: Identifiable, Equatable {
