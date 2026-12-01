@@ -29,3 +29,8 @@
 ## 2026-12-01 Zero-gram drinks and the 200 mL threshold (Claire)
 - No-alcohol drink (water, Red Bull) with no active night: show "nothing to log", or start a night and log it. Chose: start a night. Reason: people may want to log how much water they drink. The drink is saved to the night but skips the BAC tracker (NightKit rejects 0 g).
 - `multiServeMinMl = 200` confirmed as proposed. Spirit or wine strictly above 200 mL asks shots or glasses.
+
+## 2026-12-01 Party code alphabet and typed input (Claire)
+- Options: keep CONTRACTS' 31 characters (no 0/O, 1/I/L); uppercase input only; bring back L and I (map 1 to I); bring back L and 1, leave I out. Chose the last: alphabet is `123456789ABCDEFGHJKLMNPQRSTUVWXYZ` (33 characters; no 0, O, I). Typed codes are trimmed and uppercased before joining.
+- Reason: once everything is uppercase, L is not confusable with 1 or I. I stays out because it looks like 1.
+- Pending Claire: CONTRACTS section 3 still lists the old alphabet. She edits the contract; the tests and expected_values.md already use the new one.
