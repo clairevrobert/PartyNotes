@@ -47,3 +47,4 @@
 ## 2026-12-01 Phase 4 two-simulator demo scripts (Claude Code, Sonnet 5.5)
 - Asked by Claire: scripts for a two-simulator demo. Added scripts/run_demo_emulator.sh (Auth 9599, Firestore 8580, phase4.rules) and scripts/launch_demo_apps.sh (builds, installs, launches Alice on iPhone 17 and Bob on iPhone 17 Pro). Her emulator on 9099 and 8080 was not touched.
 - Result: both apps launched. I did not tap through the demo; Claire runs it. "Alice's drink appears on Bob's device" is NOT yet confirmed on devices.
+- 2026-12-01 later: Claire ran the two-simulator demo by hand and confirmed it works as described: Alice's drink (with Unsure badge and group total) appeared on Bob's phone, and removal showed Bob "You were removed from this party". Phase 4 done-when is met. I did not observe this myself.
