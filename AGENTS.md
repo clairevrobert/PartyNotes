@@ -14,6 +14,7 @@ section that matches your task:
 
 ## Commands (create these scripts as each phase is built)
 - BAC tests: ./scripts/run_unit_tests.sh
+- Phase 3 tests (AnalysisKit and analyzeDrink): ./scripts/run_analysis_tests.sh
 - Rules tests: ./scripts/run_rules_tests.sh
 - Image eval (replay): ./scripts/run_image_eval.sh
 

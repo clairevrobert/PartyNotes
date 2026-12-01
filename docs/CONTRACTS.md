@@ -149,7 +149,7 @@ Allowed values:
 Every analyzed drink is logged. The drink's `flag` tells the user how much to trust it.
 
 1. `status` is `"identified"` and `sizeMl` and `abvPercent` are non-null and plausible
-   (`1 <= sizeMl <= 2000`, `0 < abvPercent <= 95`): use them, `gramsBasis = "ai"`.
+   (`1 <= sizeMl <= 2000`, `0 <= abvPercent <= 95`): use them, `gramsBasis = "ai"`.
    - `confidence` is `"low"`: `flag = "low_confidence"`.
    - `confidence` is `"high"` or `"medium"`: `flag = "none"` (no badge).
 2. Anything else (`"unsure"`, missing values, out of range, malformed JSON): log one
