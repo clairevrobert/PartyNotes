@@ -30,4 +30,4 @@ export PN_AUTH_PORT=9599 PN_FIRESTORE_PORT=8580 PN_STORAGE_PORT=9699 PN_RULES_PR
 export PN_FIRESTORE_RULES="$tmp/firestore.rules" PN_STORAGE_RULES="$tmp/storage.rules"
 cd "$tmp"
 "$fb" emulators:exec --only auth,firestore,storage --project demo-pn-rules \
-  "cd '$root/firebase/rules-tests' && node --test --test-concurrency=1 --test-reporter=spec ./firestore.test.mjs ./storage.test.mjs ./seed.test.mjs"
+  "cd '$root/firebase/rules-tests' && node --test --test-concurrency=1 --test-reporter=spec ./firestore.test.mjs ./friends.test.mjs ./storage.test.mjs ./seed.test.mjs"
