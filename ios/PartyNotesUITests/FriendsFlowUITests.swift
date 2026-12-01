@@ -42,6 +42,7 @@ final class FriendsFlowUITests: XCTestCase {
         TestAccount.signUp(app, email: ben.email, displayName: "Ben", username: ben.username)
         TestAccount.onboard(app)
         TestAccount.openFriends(app)
+        TestAccount.openAddFriends(app)
         let search = app.textFields["friendSearchField"]
         XCTAssertTrue(search.waitForExistence(timeout: 20))
         search.tap(); search.typeText(ann.username)
@@ -55,7 +56,7 @@ final class FriendsFlowUITests: XCTestCase {
 
         // Ann signs back in and accepts.
         TestAccount.signIn(app, email: ann.email)
-        XCTAssertTrue(app.buttons["settingsLink"].waitForExistence(timeout: 30), "signed in")
+        XCTAssertTrue(app.tabBars.buttons["Profile"].waitForExistence(timeout: 30), "signed in")
         TestAccount.openFriends(app)
         let accept = app.buttons["acceptRequestButton"]
         XCTAssertTrue(accept.waitForExistence(timeout: 20), "Ann sees Ben's request")

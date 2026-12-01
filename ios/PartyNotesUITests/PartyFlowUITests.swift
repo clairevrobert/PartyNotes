@@ -19,10 +19,11 @@ final class PartyFlowUITests: XCTestCase {
         weight.tap(); weight.typeText("180")
         app.buttons["continueButton"].tap()
 
-        // Create a party.
+        // Create a party. The Home "PartyCircle" button switches to the People tab.
         let partyLink = app.buttons["partyLink"]
         XCTAssertTrue(partyLink.waitForExistence(timeout: 30))
         partyLink.tap()
+        XCTAssertTrue(app.buttons["createPartyButton"].waitForExistence(timeout: 20))
         app.buttons["createPartyButton"].tap()
         let code = app.staticTexts["partyCode"]
         XCTAssertTrue(code.waitForExistence(timeout: 20), "party created")
@@ -31,7 +32,7 @@ final class PartyFlowUITests: XCTestCase {
         let shownCode = String(code.label.suffix(8))
         XCTAssertEqual(shownCode.count, 8)
         XCTAssertTrue(Set(shownCode).isSubset(of: alphabet), shownCode)
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        TestAccount.tab(app, "Home")
 
         // Start a night shared with the party (preselected), then log a standard drink.
         app.buttons["startNightButton"].tap()
@@ -49,9 +50,11 @@ final class PartyFlowUITests: XCTestCase {
         XCTAssertTrue(totals.waitForExistence(timeout: 20))
         let shown = NSPredicate(format: "label CONTAINS '14 g' AND label CONTAINS '1 drink'")
         wait(for: [expectation(for: shown, evaluatedWith: totals)], timeout: 20)
+        // The member list shows a count; the drinks are one tap away (the member's drink history).
+        app.buttons["member-Alice"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Standard drink"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["Unsure"].exists, "unsure drinks carry a badge")
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        TestAccount.tab(app, "Home")
 
         // End the night, then check in.
         app.buttons["endNightButton"].tap()

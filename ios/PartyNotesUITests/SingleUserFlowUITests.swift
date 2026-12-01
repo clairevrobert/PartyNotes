@@ -25,14 +25,15 @@ final class SingleUserFlowUITests: XCTestCase {
         XCTAssertTrue(cont.isEnabled)
         cont.tap()
 
-        // Home: log one standard drink, starting tonight.
+        // Home: start the night (logging is disabled before that), then log one standard drink.
+        let startNight = app.buttons["startNightButton"]
+        XCTAssertTrue(startNight.waitForExistence(timeout: 30))
+        startNight.tap()
+        app.buttons["confirmStartNight"].tap()
         let logButton = app.buttons["logButton"]
         XCTAssertTrue(logButton.waitForExistence(timeout: 30))
         logButton.tap()
         app.buttons["logStandardButton"].tap()
-        let start = app.buttons["Start tonight"]
-        XCTAssertTrue(start.waitForExistence(timeout: 10))
-        start.tap()
 
         let zero = app.staticTexts["timeToZero"]
         XCTAssertTrue(zero.waitForExistence(timeout: 15))
