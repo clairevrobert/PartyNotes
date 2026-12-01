@@ -74,4 +74,4 @@ drink + 1 source night + 2 mirror drinks + 2 mirror nights = 6 writes.
 
 ## C6. Party code
 
-8 characters, each from `23456789ABCDEFGHJKMNPQRSTUVWXYZ` (no 0, O, 1, I, L).
+8 characters, each from `123456789ABCDEFGHJKLMNPQRSTUVWXYZ` (33 characters; no 0, O, I). Claire changed this on Dec 1, 2026: L and 1 are allowed (CONTRACTS section 3 originally excluded 0/O, 1/I/L). Typed codes are trimmed and uppercased before joining.

@@ -39,12 +39,27 @@ final class CircleCodeTests: XCTestCase {
     // C6
     func testCodeIsEightCharsFromAlphabetWithoutLookAlikes() {
         var rng = SeededRNG(state: 42)
-        let allowed = Set("23456789ABCDEFGHJKMNPQRSTUVWXYZ")
+        let allowed = Set("123456789ABCDEFGHJKLMNPQRSTUVWXYZ")
         for _ in 0..<200 {
             let code = CircleRules.generateCode(using: &rng)
             XCTAssertEqual(code.count, 8)
             XCTAssertTrue(Set(code).isSubset(of: allowed), code)
         }
+    }
+
+    // Claire, Dec 1: typed codes are case-insensitive (uppercased) and trimmed.
+    func testTypedCodeIsTrimmedAndUppercased() {
+        XCTAssertEqual(CircleRules.normalizeCode("abcd2345"), "ABCD2345")
+        XCTAssertEqual(CircleRules.normalizeCode("  ab1l2345\n"), "AB1L2345")
+        XCTAssertEqual(CircleRules.normalizeCode("ABCD2345"), "ABCD2345")
+    }
+
+    // Claire, Dec 1: L and 1 are allowed; 0, O and I are not.
+    func testAlphabetContainsLAndOneButNotZeroOrI() {
+        XCTAssertEqual(CircleRules.codeAlphabet, "123456789ABCDEFGHJKLMNPQRSTUVWXYZ")
+        XCTAssertTrue(CircleRules.codeAlphabet.contains("L"))
+        XCTAssertTrue(CircleRules.codeAlphabet.contains("1"))
+        for c in "0OI" { XCTAssertFalse(CircleRules.codeAlphabet.contains(c)) }
     }
 
     func testCodesDiffer() {

@@ -92,9 +92,12 @@ public struct NightSource: Equatable {
 
 public enum CircleRules {
     public static let codeLength = 8
-    public static let codeAlphabet = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
+    public static let codeAlphabet = "123456789ABCDEFGHJKLMNPQRSTUVWXYZ"
     public static let maxAge: TimeInterval = 3 * 24 * 3600
     public static let shareLookback: TimeInterval = 12 * 3600
+
+    /// What the join field does with typed text: trim, then uppercase.
+    public static func normalizeCode(_ typed: String) -> String { typed }
 
     public static func generateCode(using rng: inout some RandomNumberGenerator) -> String { "" }
 
