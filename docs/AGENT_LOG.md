@@ -43,3 +43,7 @@
 - Done: circle rules, mirror batches, viewer display in NightKit (tests first: de979c5, 26b8810, impl 491fab9); End the Night and check-in activity (a71c4e8, 221b4cf); temporary rules and check C (ed3b266, 171350c); app plumbing and screens (51b240c, 8dade86, 13159dc, f1c32ce); crash fix and UI test (865f012, 085e2f9).
 - Passing: 63 NightKit tests (1 skipped without the emulator), 16 BACKit tests, check C, and the single-device party UI test. NOT run by me: the two-simulator demo (Alice's drink on Bob's phone) and the Phase 2 and 3 UI tests against Claire's emulator.
 - Mistakes I made and fixed: a wrong expected value in my own End the Night test (14 g is 0 by 2 h; corrected by hand to 0.0102 at 1 h before commit), and a crash in my party screen.
+
+## 2026-12-01 Phase 4 two-simulator demo scripts (Claude Code, Sonnet 5.5)
+- Asked by Claire: scripts for a two-simulator demo. Added scripts/run_demo_emulator.sh (Auth 9599, Firestore 8580, phase4.rules) and scripts/launch_demo_apps.sh (builds, installs, launches Alice on iPhone 17 and Bob on iPhone 17 Pro). Her emulator on 9099 and 8080 was not touched.
+- Result: both apps launched. I did not tap through the demo; Claire runs it. "Alice's drink appears on Bob's device" is NOT yet confirmed on devices.
