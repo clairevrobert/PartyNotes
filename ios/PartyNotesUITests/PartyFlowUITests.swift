@@ -66,8 +66,12 @@ final class PartyFlowUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["checkedInLabel"].waitForExistence(timeout: 15)
                       || app.staticTexts["Checked in: home safe"].waitForExistence(timeout: 5))
 
+        // The only member's night has ended, so the circle has ended: People goes back to
+        // Create/Join, with no party code and no Invite Friends (Claire, Dec 1).
         partyLink.tap()
-        XCTAssertTrue(app.staticTexts["Night ended"].waitForExistence(timeout: 15))
-        XCTAssertTrue(app.staticTexts["Home safe"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["createPartyButton"].waitForExistence(timeout: 30))
+        XCTAssertTrue(app.buttons["joinPartyLink"].exists)
+        XCTAssertFalse(app.staticTexts["partyCode"].exists)
+        XCTAssertFalse(app.buttons["inviteFriendLink"].exists)
     }
 }
