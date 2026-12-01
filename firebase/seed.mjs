@@ -1,6 +1,8 @@
 // Seed script (CONTRACTS section 5): fake accounts Alice, Bob and Carol on the Firebase
-// Auth EMULATOR, plus their profiles and one party circle with all three as members.
-// Carol is the "third non-friend member". Used for the demo and by the rules tests.
+// Auth EMULATOR, plus their profiles, their unique usernames (the registry), one party circle
+// with all three as members, and a friendship between Alice and Bob with one finished-night
+// summary each. Carol is the "third non-friend member": no friends, no shared summaries.
+// Used for the demo and by the rules tests.
 //
 // It only ever talks to 127.0.0.1, so it cannot touch a real Firebase project. It needs no
 // credentials. The accounts, weights and sexes below are made up.
@@ -35,6 +37,7 @@ async function ensureUser(authBase, u) {
 }
 
 const val = (v) => v instanceof Date ? { timestampValue: v.toISOString() }
+  : Array.isArray(v) ? { arrayValue: { values: v.map(val) } }
   : typeof v === 'string' ? { stringValue: v } : { doubleValue: v };
 
 export async function seedDemo({
@@ -57,7 +60,15 @@ export async function seedDemo({
     const uid = uids[u.key];
     await put(`users/${uid}`, { username: u.key, displayName: u.displayName, createdAt: now });
     await put(`users/${uid}/private/profile`, { weightLbs: u.weightLbs, sex: u.sex, updatedAt: now });
+    await put(`usernames/${u.key}`, { uid, createdAt: now });
   }
+  // Alice and Bob are friends (document id = the two uids sorted, joined with "_"). Carol is not.
+  const pair = [uids.alice, uids.bob].sort();
+  await put(`friendships/${pair.join('_')}`, { uids: pair, createdAt: now });
+  // One finished night each, as friends see it: start, end and highest level only.
+  const hours = (n) => new Date(now.getTime() + n * 3600 * 1000);
+  await put(`users/${uids.alice}/history/seed-night`, { startedAt: hours(-52), endedAt: hours(-47), peakLabel: 'tipsy' });
+  await put(`users/${uids.bob}/history/seed-night`, { startedAt: hours(-30), endedAt: hours(-25), peakLabel: 'drunk' });
   await put(`circles/${SEED_CIRCLE}`, { creatorUid: uids.alice, createdAt: now });
   for (const u of SEED_USERS) {
     await put(`circles/${SEED_CIRCLE}/members/${uids[u.key]}`, { displayName: u.displayName, joinedAt: now });
@@ -67,6 +78,6 @@ export async function seedDemo({
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const r = await seedDemo();
-  console.log(`Seeded on the emulator: circle ${r.circle}, users ${Object.entries(r.uids).map(([k, v]) => `${k}=${v}`).join(' ')}`);
+  console.log(`Seeded on the emulator: Alice and Bob are friends; circle ${r.circle}, users ${Object.entries(r.uids).map(([k, v]) => `${k}=${v}`).join(' ')}`);
   console.log(`Sign-in (fake): <name>@example.test / ${PASSWORD}`);
 }

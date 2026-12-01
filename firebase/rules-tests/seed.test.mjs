@@ -4,7 +4,7 @@
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
-import { doc, getDoc, getDocs, collection } from 'firebase/firestore';
+import { doc, getDoc, getDocs, collection, query, where } from 'firebase/firestore';
 import { makeEnv } from './helpers.mjs';
 import { seedDemo } from '../seed.mjs';
 
@@ -44,5 +44,29 @@ describe('seed script (Alice, Bob, Carol)', () => {
   it('the seeded circle is readable by its members and not by a stranger', async () => {
     await assertSucceeds(getDoc(doc(env.authenticatedContext(uids.carol).firestore(), 'circles', circle)));
     await assertFails(getDoc(doc(env.authenticatedContext('stranger').firestore(), 'circles', circle)));
+  });
+
+  it('usernames resolve to the right uid by an exact lookup, and cannot be listed', async () => {
+    const carol = env.authenticatedContext(uids.carol).firestore();
+    for (const [key, uid] of Object.entries(uids)) {
+      const reg = await assertSucceeds(getDoc(doc(carol, 'usernames', key)));
+      assert.equal(reg.data().uid, uid);
+    }
+    await assertFails(getDocs(collection(carol, 'usernames')));
+  });
+
+  it('Alice and Bob are friends: each sees the other\'s night summary, Carol sees neither', async () => {
+    const as = (u) => env.authenticatedContext(uids[u]).firestore();
+    const hist = (owner) => doc(as('carol'), 'users', uids[owner], 'history', 'seed-night');
+    for (const [viewer, owner] of [['bob', 'alice'], ['alice', 'bob'], ['alice', 'alice']]) {
+      const snap = await assertSucceeds(getDoc(doc(as(viewer), 'users', uids[owner], 'history', 'seed-night')));
+      assert.deepEqual(Object.keys(snap.data()).sort(), ['endedAt', 'peakLabel', 'startedAt']);
+    }
+    await assertFails(getDoc(hist('alice')));
+    await assertFails(getDoc(hist('bob')));
+    const mine = await assertSucceeds(getDocs(query(collection(as('alice'), 'friendships'), where('uids', 'array-contains', uids.alice))));
+    assert.equal(mine.size, 1);
+    const carols = await assertSucceeds(getDocs(query(collection(as('carol'), 'friendships'), where('uids', 'array-contains', uids.carol))));
+    assert.equal(carols.size, 0);
   });
 });
