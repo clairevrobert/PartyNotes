@@ -34,11 +34,14 @@ struct PhotoLogView: View {
             Group {
                 switch model.stage {
                 case .picking: pickerView
-                case .analyzing: ProgressView("Reading the photo…").accessibilityIdentifier("analyzing")
+                case .analyzing: ProgressView("Reading the photo…").tint(Theme.cyan).accessibilityIdentifier("analyzing")
                 case .failed(let message): failedView(message)
                 case .review: reviewView
                 }
             }
+            .background(NightBackground())
+            .tint(Theme.pink)
+            .preferredColorScheme(.dark)
             .navigationTitle("Log from a photo")
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }   // logs nothing
             .confirmationDialog("Start tonight?", isPresented: $askStartNight, titleVisibility: .visible) {
@@ -55,13 +58,17 @@ struct PhotoLogView: View {
             List(replay.photoIds(), id: \.self) { id in
                 Button(id) { Task { await analyzeSaved(id, replay) } }
                     .accessibilityIdentifier("replayPhoto_\(id)")
+                    .nightRow()
             }
+            .nightScreen()
         } else {
             VStack(spacing: 16) {
                 PhotosPicker(selection: $pickerItem, matching: .images) { Label("Choose a photo", systemImage: "photo") }
+                    .buttonStyle(NeonButtonStyle()).padding(.horizontal, 24)
                     .accessibilityIdentifier("choosePhoto")
                 if UIImagePickerController.isSourceTypeAvailable(.camera) {
                     Button { showCamera = true } label: { Label("Take a photo", systemImage: "camera") }
+                        .buttonStyle(GhostButtonStyle(color: Theme.cyan)).padding(.horizontal, 24)
                         .accessibilityIdentifier("takePhoto")
                 }
                 Text("The photo is shrunk and stripped of location data on this phone before it is sent.")
@@ -105,9 +112,9 @@ struct PhotoLogView: View {
     private func failedView(_ message: String) -> some View {
         VStack(spacing: 16) {
             Text(message).multilineTextAlignment(.center).padding(.horizontal)
-            Button("Try again") { Task { await model.retry() } }.accessibilityIdentifier("retryButton")
-            Button("Enter it manually") { dismiss(); onManualEntry() }.accessibilityIdentifier("manualButton")
-            Button("Choose another photo") { model.startOver() }
+            Button("Try again") { Task { await model.retry() } }.buttonStyle(NeonButtonStyle()).padding(.horizontal, 24).accessibilityIdentifier("retryButton")
+            Button("Enter it manually") { dismiss(); onManualEntry() }.buttonStyle(GhostButtonStyle(color: Theme.pink)).padding(.horizontal, 24).accessibilityIdentifier("manualButton")
+            Button("Choose another photo") { model.startOver() }.buttonStyle(GhostButtonStyle(color: Theme.cyan)).padding(.horizontal, 24)
         }
     }
 
@@ -116,7 +123,7 @@ struct PhotoLogView: View {
     private var reviewView: some View {
         Form {
             if let badge = model.badgeText {
-                Section { Text(badge).foregroundStyle(.orange).accessibilityIdentifier("badge") }
+                Section { Text(badge).foregroundStyle(Theme.amber).accessibilityIdentifier("badge").nightRow() }
             }
             questionSection
             Section("Drink (you can correct it)") {
@@ -126,7 +133,7 @@ struct PhotoLogView: View {
                 TextField("ABV (%)", text: edited($model.abvText)).keyboardType(.decimalPad)
                     .accessibilityIdentifier("reviewAbv")
                 if let g = model.finalDraft?.grams {
-                    Text(String(format: "%.1f g of alcohol", g)).accessibilityIdentifier("reviewGrams")
+                    Text(String(format: "%.1f g of alcohol", g)).foregroundStyle(Theme.cyan).accessibilityIdentifier("reviewGrams")
                     if let t = model.standardDrinksText { Text(t).font(.footnote).foregroundStyle(.secondary) }
                 }
             }
@@ -135,14 +142,19 @@ struct PhotoLogView: View {
                     Text("Now").tag(0.0); Text("1 hour ago").tag(1.0)
                     Text("2 hours ago").tag(2.0); Text("3 hours ago").tag(3.0)
                 }
+                .nightRow()
             }
-            if let message = app.errorMessage { Text(message).foregroundStyle(.red).font(.footnote) }
+            if let message = app.errorMessage { Text(message).foregroundStyle(Theme.danger).font(.footnote).plainRow() }
             Section {
                 Button("Log this drink") { submit() }
-                    .disabled(model.finalDraft == nil).accessibilityIdentifier("logPhotoDrink")
+                    .disabled(model.finalDraft == nil)
+                    .buttonStyle(NeonButtonStyle())
+                    .plainRow()
+                    .accessibilityIdentifier("logPhotoDrink")
                 if model.draft == nil { Text("Answer the question above to continue.").font(.footnote).foregroundStyle(.secondary) }
             }
         }
+        .nightScreen()
     }
 
     /// Editing a field marks the drink as user-corrected.

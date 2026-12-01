@@ -19,11 +19,13 @@ struct LogDrinkView: View {
         NavigationStack {
             Form {
                 Section("Drink") {
-                    TextField("Name (optional)", text: $name)
+                    TextField("Name (optional)", text: $name).nightRow()
                     TextField("Size (mL)", text: $sizeText).keyboardType(.decimalPad)
                         .accessibilityIdentifier("sizeField")
+                        .nightRow()
                     TextField("ABV (%)", text: $abvText).keyboardType(.decimalPad)
                         .accessibilityIdentifier("abvField")
+                        .nightRow()
                 }
                 Section("When") {
                     Picker("Time", selection: $hoursAgo) {
@@ -32,18 +34,23 @@ struct LogDrinkView: View {
                         Text("2 hours ago").tag(2.0)
                         Text("3 hours ago").tag(3.0)
                     }
+                    .nightRow()
                 }
                 if let message = model.errorMessage {
-                    Text(message).foregroundStyle(.red).font(.footnote)
+                    Text(message).foregroundStyle(Theme.danger).font(.footnote).plainRow()
                 }
                 Section {
                     Button("Log this drink") { submit(standard: false) }
                         .disabled(size == nil || abv == nil)
+                        .buttonStyle(NeonButtonStyle())
                         .accessibilityIdentifier("logDrinkButton")
                     Button("Log one standard drink (14 g)") { submit(standard: true) }
+                        .buttonStyle(GhostButtonStyle(color: Theme.cyan))
                         .accessibilityIdentifier("logStandardButton")
                 }
+                .plainRow()
             }
+            .nightScreen()
             .navigationTitle("Log a drink")
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
             .confirmationDialog("Start tonight?", isPresented: $askStartNight, titleVisibility: .visible) {

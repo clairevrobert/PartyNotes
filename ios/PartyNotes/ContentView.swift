@@ -17,10 +17,12 @@ struct ContentView: View {
             } else if let signInError {
                 Text(signInError).font(.footnote).padding()
             } else {
-                ProgressView("Signing in…")
+                ProgressView("Signing in…").tint(Theme.cyan)
             }
         }
         .task { await signIn() }
+        .tint(Theme.pink)
+        .preferredColorScheme(.dark)
     }
 
     private func signIn() async {

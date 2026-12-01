@@ -23,15 +23,16 @@ struct StartNightView: View {
                         ForEach([1, 2, 3, 4, 5, 6], id: \.self) { h in Text("I started \(h) h earlier").tag(Double(h)) }
                     }
                     .accessibilityIdentifier("startPicker")
+                        .nightRow()
                 }
                 if eligible, let info = circle.info {
                     Section("Share with") {
-                        Toggle("Party \(info.id)", isOn: $share).accessibilityIdentifier("shareToggle")
+                        Toggle("Party \(info.id)", isOn: $share).accessibilityIdentifier("shareToggle").nightRow()
                     }
                 } else if circle.state == .active {
-                    Section { Text("This party can't take a night that started at that time.").font(.footnote) }
+                    Section { Text("This party can't take a night that started at that time.").font(.footnote).nightRow() }
                 }
-                if let message = model.errorMessage { Text(message).foregroundStyle(.red).font(.footnote) }
+                if let message = model.errorMessage { Text(message).foregroundStyle(Theme.danger).font(.footnote).plainRow() }
                 Section {
                     Button("Start night") {
                         Task {
@@ -40,9 +41,12 @@ struct StartNightView: View {
                             if model.hasActiveNight { dismiss() }
                         }
                     }
+                    .buttonStyle(NeonButtonStyle())
                     .accessibilityIdentifier("confirmStartNight")
                 }
+                .plainRow()
             }
+            .nightScreen()
             .navigationTitle("Start night")
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
         }
