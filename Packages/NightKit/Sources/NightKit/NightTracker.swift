@@ -94,6 +94,12 @@ public final class NightTracker {
         night = n
     }
 
+    /// End the Night button (STUB): endedAt = now, endReason button.
+    public func endNight() throws {}
+
+    /// Activity that is not a drink, such as a check-in (STUB).
+    public func recordActivity() throws {}
+
     /// Current estimate from BACKit. An ended night keeps decaying until 0.
     public func estimate() throws -> BACEstimate {
         try BACKit.estimate(weightLbs: weightLbs, sex: sex, drinks: drinks, now: clock.now)
