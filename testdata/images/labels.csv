@@ -1,0 +1,21 @@
+photoId,drinkType,brand,sizeMl,abvPercent,packaged,notes
+01_beatbox,ready_to_drink,BeatBox,500,11.1,true,carton 16.9 fl oz
+02_fourLoko,ready_to_drink,Four Loko,500,12,true,carton 500 ml
+03_twistedTea,ready_to_drink,Twisted Tea,710,5,true,can 24 fl oz (1 pt 8 fl oz)
+04_whiteClaw,seltzer,White Claw,568,5,true,can 568 ml
+05_budLight,beer,Bud Light,739,4.2,true,can 25 fl oz
+06_modelo,beer,Modelo,710,4.4,true,can 24 fl oz
+07_corona,beer,Corona,355,4.6,true,bottle 12 fl oz
+08_redbull,other,Red Bull,250,0,true,can 250 ml non-alcoholic
+09_wine,wine,,148,12,false,draft_or_glass standard 5 fl oz pour
+10_fireball_shooter,spirit,Fireball,50,33,true,shooter bottle 50 ml
+11_jumex,ready_to_drink,Jumex Hard,355,5,true,can 12 fl oz
+12_soju,spirit,Hanjan,375,12,true,bottle 375 ml
+13_tarantula_shooter,spirit,Tarantula,50,35,true,shooter bottle 50 ml
+14_shot_glass,spirit,,44,40,false,draft_or_glass standard 1.5 fl oz shot
+15_gatorade,other,Gatorade,355,0,true,bottle 12 fl oz non-alcoholic
+16_vodka_bottle,spirit,Absolut,750,40,true,bottle 750 ml
+17_tarantula_bottle,spirit,Tarantula,750,35,true,bottle 750 ml
+18_rum_bottle,spirit,Captain Morgan,750,35,true,bottle 750 ml
+19_pinkWhitney_bottle,spirit,Pink Whitney,750,30,true,bottle 750 ml
+20_water_bottle,other,Hill County Fare,237,0,true,bottle 8 fl oz non-alcoholic

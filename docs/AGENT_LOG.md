@@ -25,3 +25,8 @@
 - Asked: log Claire's decision and update CONTRACTS section 2 for bottles, cans, and packs.
 - Done on branch `contracts-containers` (from origin/main): new response fields, "Containers and servings" rules, DECISIONS and SCOPE_LOG entries. No code or tests changed.
 - Open: the 200 mL multi-serve threshold is the agent's proposal; Claire has not confirmed it.
+
+## 2026-11-30 Check B photo set moved (Claude Code, Sonnet 5.5)
+- Asked: what was uncommitted. Found the 20 Check B photos moved from testdata/drinks to testdata/images/photos, plus a new labels.csv; 13_tarantula renamed to 13_tarantula_shooter.
+- Claire approved committing as is. Git recorded 20 renames, so the photo contents are unchanged. labels.csv was not edited or checked by the agent.
+- Commit: b38414f.
