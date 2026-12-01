@@ -129,8 +129,14 @@ Response (JSON). All fields are always present; unknown values are `null`.
 Allowed values:
 
 - `status`: `"identified"` or `"unsure"`
-- `drinkType`: `"beer"`, `"wine"`, `"spirit"`, `"cocktail"`, `"seltzer"`, `"other"`, `"unknown"`
-- `containerType`: `"can"`, `"bottle"`, `"pack"`, `"draft_or_glass"`, `"other"`, `"unknown"`
+- `drinkType`: `"beer"`, `"wine"`, `"spirit"`, `"cocktail"`, `"seltzer"`, `"ready_to_drink"`, `"other"`, `"unknown"`
+- `containerType`: `"can"`, `"bottle"`, `"carton"`, `"pack"`, `"draft_or_glass"`, `"other"`, `"unknown"`
+- `drinkType` `"ready_to_drink"`: a pre-mixed, packaged drink such as a hard tea, a malt
+  beverage, or a canned or bottled cocktail. `"cocktail"` is for a mixed drink with no
+  package (made at a bar or at home).
+- `containerType` `"carton"`: a single carton or box container (for example a boxed drink
+  or a juice-style carton). A `"pack"` is several containers together, such as a six-pack
+  or a case.
 - `sizeMl`: the size of ONE container as printed on the label (one can or one bottle,
   not the whole pack).
 - `packCount`: for `containerType` `"pack"`, the model's estimate of how many containers
@@ -169,7 +175,7 @@ rule is plain code with fixed constants, so it can be unit tested.
 | --- | --- |
 | `containerType` is `"pack"` | Always ask how many were drunk, pre-filled with `packCount` when it is not null. The user must confirm. Never log the whole pack silently. |
 | `drinkType` is `"spirit"` or `"wine"` and `sizeMl` is above `multiServeMinMl` (200) | Multi-serve bottle. Required step before logging: "how many shots or glasses?" with a custom amount (mL or oz) option. Volume drunk = count x serving size (shot 44.36 mL, wine glass 147.87 mL) or the custom amount. |
-| Any other single container (beer, seltzer, canned cocktail, a spirit or wine at or below 200 mL, any size of can or bottle) | Log the whole container by default. The user can lower the amount ("half", or a custom amount). A 40 oz beer is one container and about 3.3 standard drinks. |
+| Any other single container (beer, seltzer, ready to drink, a spirit or wine at or below 200 mL, any size of can or bottle) | Log the whole container by default. The user can lower the amount ("half", or a custom amount). A 40 oz beer is one container and about 3.3 standard drinks. |
 | `status` is `"unsure"`, or `containerType` or `sizeMl` is `null` | Rule 2 above (one standard drink, 14 g). The user can edit. |
 
 - Logged `sizeMl` is the volume drunk. Grams are `BACKit.grams(sizeMl, abvPercent)`. No

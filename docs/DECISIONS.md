@@ -16,3 +16,6 @@
 - Chose: the model only reports what it sees (`containerType`, one container's `sizeMl`, `packCount`). App code decides whether to ask. Packs: the model guesses the count, the user always confirms. Spirit/wine bottles above a size threshold: ask shots or glasses. Everything else: log the whole container, user can lower it. Reason: BAC depends only on grams, so a 40 oz beer is one container but about 3.3 standard drinks, and a wrong model guess must not silently change the math.
 - Contract change approved by Claire: CONTRACTS.md section 2 (new fields and "Containers and servings").
 - Pending Claire: the 200 mL `multiServeMinMl` threshold was proposed by the agent, not chosen by Claire. Confirm or change it.
+
+## 2026-11-30 Added `ready_to_drink` drink type and `carton` container type (Claire)
+- Added to the allowed values in CONTRACTS section 2. `ready_to_drink` = pre-mixed packaged drink; `cocktail` stays for unpackaged mixed drinks. `carton` = one carton or box; `pack` stays for several containers together. Both follow the existing "log the whole container" rule, unless it is a spirit or wine over 200 mL.
