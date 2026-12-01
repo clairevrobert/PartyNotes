@@ -97,6 +97,11 @@ struct PartyView: View {
             Text(String(format: "Group total: %.0f g of alcohol, %d drink%@", t.grams, t.drinkCount, t.drinkCount == 1 ? "" : "s"))
                 .accessibilityIdentifier("groupTotals")
                 .nightRow()
+            if let info = circle.info {
+                NavigationLink("Invite a friend") { InviteFriendView(friends: model.friends, circleId: info.id).environmentObject(model) }
+                    .accessibilityIdentifier("inviteFriendLink")
+                    .nightRow()
+            }
             if model.hasActiveNight && !model.circleIds.contains(circle.info?.id ?? "") {
                 Button("Share tonight") { Task { await circle.shareTonight() } }
                     .disabled(!(model.night.map { circle.canShare(nightStartedAt: $0.startedAt) } ?? false))

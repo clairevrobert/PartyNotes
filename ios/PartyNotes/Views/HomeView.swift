@@ -80,6 +80,14 @@ struct HomeView: View {
                     .accessibilityIdentifier("partyLink")
                     .nightRow()
             }
+            Section("You and friends") {
+                NavigationLink("Friends") { FriendsView(friends: model.friends).environmentObject(model) }
+                    .accessibilityIdentifier("friendsLink")
+                    .nightRow()
+                NavigationLink("My profile") { ProfileView().environmentObject(model) }
+                    .accessibilityIdentifier("profileLink")
+                    .nightRow()
+            }
             Section("Tonight") {
                 if model.hasActiveNight {
                     Button("End the night", role: .destructive) { confirmEnd = true }
@@ -100,6 +108,12 @@ struct HomeView: View {
         }
         .nightScreen()
         .navigationTitle("PartyNotes")
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                NavigationLink { SettingsView().environmentObject(model) } label: { Image(systemName: "gearshape") }
+                    .accessibilityIdentifier("settingsLink")
+            }
+        }
         .sheet(isPresented: $showLog) { LogDrinkView() }
         .sheet(isPresented: $showStart) { StartNightView(circle: model.circle) }
         .confirmationDialog("End the night?", isPresented: $confirmEnd, titleVisibility: .visible) {

@@ -4,6 +4,7 @@ import Combine
 import BACKit
 import NightKit
 import AnalysisKit
+import FriendsKit
 
 /// Drives the single-user screens. All BAC math is BACKit (via NightTracker);
 /// all time comes from the injected Clock.
@@ -21,6 +22,10 @@ final class AppModel: ObservableObject {
     @Published private(set) var checkedInAt: Date?
     /// The one party circle (core tier). Nil until `init` finishes.
     private(set) var circle: CircleModel!
+    /// Friends, requests and invites (Stretch 1).
+    private(set) var friends: FriendsModel!
+    /// Public profile (username and display name). Weight and sex are never part of it.
+    @Published var account: AccountInfo
 
     /// Chosen by the `-replayDir <path>` launch flag; otherwise the live function is used.
     let analyzerMode = AnalyzerMode.from(arguments: ProcessInfo.processInfo.arguments)
@@ -33,12 +38,14 @@ final class AppModel: ObservableObject {
     private var nightId: String?
     private var timer: Timer?
 
-    init(store: PartyStore, uid: String, circleStore: FirestoreCircleStore = FirestoreCircleStore(),
+    init(store: PartyStore, uid: String, account: AccountInfo, circleStore: FirestoreCircleStore = FirestoreCircleStore(),
          clock: Clock = SystemClock()) {
         self.store = store
         self.uid = uid
+        self.account = account
         self.clock = clock
         self.circle = CircleModel(uid: uid, store: circleStore, clock: clock, sharer: self)
+        self.friends = FriendsModel(uid: uid, circle: circle)
     }
 
     // MARK: launch / refresh
@@ -60,6 +67,8 @@ final class AppModel: ObservableObject {
             await refresh()
             startTimer()
             await circle.start()
+            await friends.refresh()
+            await backfillSummaries()
         } catch {
             errorMessage = "Could not load your data: \(error.localizedDescription)"
             phase = .onboarding
@@ -244,10 +253,42 @@ final class AppModel: ObservableObject {
                     gramsBasis: d.gramsBasis.rawValue, grams: d.grams)
     }
 
+    /// The night's writes, plus (once it has ended) its friends-readable summary in the SAME batch.
+    /// The rules accept a summary only for an ended night, checked after the batch.
     private func syncNight() async {
         guard let src = source() else { return }
-        do { try await store.commit(NightSync.nightWrites(src)) }
+        do { try await store.commit(NightSync.nightWrites(src) + summaryWrites(for: src, drinks: drinks)) }
         catch { errorMessage = "Could not save the night: \(error.localizedDescription)" }
+    }
+
+    private func summaryWrites(for src: NightSource, drinks: [LoggedDrink]) -> [FirestoreWrite] {
+        guard let ended = src.endedAt, let peak = peak(of: drinks.map { SummaryDrink(time: $0.time, grams: $0.grams) }) else { return [] }
+        return [NightSummaries.historyWrite(uid: uid, nightId: src.id, startedAt: src.startedAt, endedAt: ended, peak: peak)]
+    }
+
+    /// Highest level a night reached, from the saved profile. Nil until onboarding is done.
+    func peak(of drinks: [SummaryDrink]) -> BACLabel? {
+        guard let p = profile else { return nil }
+        return NightSummaries.peakLabel(weightLbs: p.weightLbs, sex: p.sex, drinks: drinks)
+    }
+
+    /// First app open after this tier: write a summary for every ended night that has none.
+    /// Runs once per account on this device, so a night the owner hid later is not written back.
+    private func backfillSummaries() async {
+        let key = "summariesBackfilled.\(uid)"
+        guard !UserDefaults.standard.bool(forKey: key), profile != nil else { return }
+        let fs = FriendsStore()
+        do {
+            let nights = try await fs.ownNights(me: uid).filter { $0.endedAt != nil }
+            let missing = Set(NightSummaries.missing(endedNightIds: nights.map(\.id),
+                                                     existing: try await fs.historyIds(uid: uid)))
+            let writes: [FirestoreWrite] = nights.filter { missing.contains($0.id) }.compactMap { n in
+                guard let ended = n.endedAt, let label = peak(of: n.drinks) else { return nil }
+                return NightSummaries.historyWrite(uid: uid, nightId: n.id, startedAt: n.startedAt, endedAt: ended, peak: label)
+            }
+            if !writes.isEmpty { try await fs.commit(writes) }
+            UserDefaults.standard.set(true, forKey: key)
+        } catch { /* try again next launch */ }
     }
 
     private func describe(_ error: Error) -> String {
