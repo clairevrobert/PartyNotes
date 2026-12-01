@@ -53,3 +53,6 @@
 ## 2026-12-01 Phase 5 follow-ups (Claire)
 - Accepted the agent-added 1 second tolerance in the rules (times within 1 s count as unchanged), so a Swift Date round trip cannot block writes on a night longer than 6 hours. It stays out of CONTRACTS.md; it is described in docs/LIMITATIONS.md and covered by the test labelled AGENT ADDITION. Option rejected: exact equality, which risks blocking long nights.
 - Approved editing the two stale `phase4.rules` comments in ios/ and Packages/ (comment text only).
+
+## 2026-12-01: UI direction
+Claire chose a dark nightlife look with neon accents (pink, violet, cyan), like Partiful, applied to all views. Option considered: propose several directions first; she preferred to describe one herself. Implementation keeps List/Form structure so UI-test element queries and accessibility identifiers stay valid.
