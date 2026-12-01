@@ -13,7 +13,7 @@ struct LogDrinkView: View {
     @State private var pending: (standard: Bool, size: Double?, abv: Double?)?
 
     private var size: Double? { Double(sizeText).flatMap { $0 > 0 ? $0 : nil } }
-    private var abv: Double? { Double(abvText).flatMap { $0 > 0 && $0 <= 95 ? $0 : nil } }
+    private var abv: Double? { Double(abvText).flatMap { $0 >= 0 && $0 <= 95 ? $0 : nil } }   // 0 = no alcohol, e.g. water
 
     var body: some View {
         NavigationStack {

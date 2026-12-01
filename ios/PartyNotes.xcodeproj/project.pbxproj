@@ -14,6 +14,7 @@
 		066F7A2F30BCE618007894EA /* FirebaseStorage in Frameworks */ = {isa = PBXBuildFile; productRef = 066F7A2E30BCE618007894EA /* FirebaseStorage */; };
 		066F7A3430BCE700007894EA /* BACKit in Frameworks */ = {isa = PBXBuildFile; productRef = 066F7A3230BCE700007894EA /* BACKit */; };
 		066F7A3530BCE700007894EA /* NightKit in Frameworks */ = {isa = PBXBuildFile; productRef = 066F7A3330BCE700007894EA /* NightKit */; };
+		066F7A3830BCE700007894EA /* AnalysisKit in Frameworks */ = {isa = PBXBuildFile; productRef = 066F7A3730BCE700007894EA /* AnalysisKit */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -69,6 +70,7 @@
 				066F7A2D30BCE618007894EA /* FirebaseFunctions in Frameworks */,
 				066F7A3430BCE700007894EA /* BACKit in Frameworks */,
 				066F7A3530BCE700007894EA /* NightKit in Frameworks */,
+				066F7A3830BCE700007894EA /* AnalysisKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -136,6 +138,7 @@
 				066F7A2E30BCE618007894EA /* FirebaseStorage */,
 				066F7A3230BCE700007894EA /* BACKit */,
 				066F7A3330BCE700007894EA /* NightKit */,
+				066F7A3730BCE700007894EA /* AnalysisKit */,
 			);
 			productName = PartyNotes;
 			productReference = 066F79F930BCDEB0007894EA /* PartyNotes.app */;
@@ -223,6 +226,7 @@
 				066F7A2530BCE618007894EA /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
 				066F7A3030BCE700007894EA /* XCLocalSwiftPackageReference "../Packages/BACKit" */,
 				066F7A3130BCE700007894EA /* XCLocalSwiftPackageReference "../Packages/NightKit" */,
+				066F7A3630BCE700007894EA /* XCLocalSwiftPackageReference "AnalysisKit" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 066F79FA30BCDEB0007894EA /* Products */;
@@ -429,6 +433,7 @@
 				DEVELOPMENT_TEAM = 4H733HFM32;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_NSCameraUsageDescription = "PartyNotes uses the camera to photograph a drink so it can be identified. Photos are shrunk and stripped of location data on your phone before upload.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -461,6 +466,7 @@
 				DEVELOPMENT_TEAM = 4H733HFM32;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_NSCameraUsageDescription = "PartyNotes uses the camera to photograph a drink so it can be identified. Photos are shrunk and stripped of location data on your phone before upload.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -617,6 +623,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = ../Packages/NightKit;
 		};
+		066F7A3630BCE700007894EA /* XCLocalSwiftPackageReference "AnalysisKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = AnalysisKit;
+		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCRemoteSwiftPackageReference section */
@@ -663,6 +673,10 @@
 		066F7A3330BCE700007894EA /* NightKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = NightKit;
+		};
+		066F7A3730BCE700007894EA /* AnalysisKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = AnalysisKit;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

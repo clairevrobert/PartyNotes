@@ -1,9 +1,11 @@
 import SwiftUI
+import AnalysisKit
 import BACKit
 
 struct HomeView: View {
     @EnvironmentObject var model: AppModel
     @State private var showLog = false
+    @State private var showPhoto = false
 
     var body: some View {
         List {
@@ -47,10 +49,14 @@ struct HomeView: View {
             }
             Section {
                 Button("Log a drink") { showLog = true }.accessibilityIdentifier("logButton")
+                Button("Log from a photo") { showPhoto = true }.accessibilityIdentifier("photoLogButton")
             }
         }
         .navigationTitle("PartyNotes")
         .sheet(isPresented: $showLog) { LogDrinkView() }
+        .sheet(isPresented: $showPhoto) {
+            PhotoLogView(mode: model.analyzerMode, onManualEntry: { showLog = true })
+        }
         .onAppear { Task { await model.refresh() } }
     }
 

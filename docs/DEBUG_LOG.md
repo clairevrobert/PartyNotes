@@ -13,3 +13,10 @@
 - Root cause 1: persisted anonymous user. Fix: Debug-only `-uiTestFreshUser` launch flag signs out first.
 - Root cause 2 (not proven): fixed `sleep(65)` then a read never saw a change, yet by hand the app dropped from 1 h 17 to 1 h 16 min in 75 s. Replacing the sleep with a wait-for-change (up to 100 s) passed. I did not find why the sleep version failed.
 - Commit: 77a5b89.
+
+## 2026-12-01 Phase 3 problems that took more than one attempt
+- Image prep leaked metadata: first try encoded the resized image with no properties, assuming that meant no EXIF. The strict test failed: ImageIO still writes a small EXIF block (ColorSpace, pixel size). Fix: strip APP1/APP3-15/COM segments from the encoded bytes. The test was not loosened.
+- Red run crashed: my tests force-unwrapped nil from the stubs, which aborted the whole test process. Fixed by using XCTUnwrap, then re-ran red (66 tests, 50 failing on assertions).
+- One wrong expected value of mine in a test (6 x 354.88 = 2129.28; I wrote 1064.64). Found when the implementation "failed" it; fixed the expectation by hand arithmetic, disclosed in the commit message.
+- Emulator check: first start failed because Claire's own emulator held port 9099. I did not touch it; ran the Functions emulator alone with an unsigned test token instead. Also a `cat >` with no heredoc hung one shell command; stopped it.
+- Commit: a7e3477 (others in the Phase 3 entry of AGENT_LOG).

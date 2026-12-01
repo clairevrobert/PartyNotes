@@ -30,3 +30,9 @@
 - Asked: what was uncommitted. Found the 20 Check B photos moved from testdata/drinks to testdata/images/photos, plus a new labels.csv; 13_tarantula renamed to 13_tarantula_shooter.
 - Claire approved committing as is. Git recorded 20 renames, so the photo contents are unchanged. labels.csv was not edited or checked by the agent.
 - Commit: b38414f.
+
+## 2026-12-01 Phase 3 AI pipeline and replay (Claude Code, Sonnet 5.5)
+- Asked: analyzeDrink, parser, unsure-to-14 g, servings rules, image prep, correction, replay, check B, one live call. Stopped first on 3 conflicts; Claire decided: allow ABV 0 (she amended CONTRACTS), unlabeled size/ABV report-only, keep .jpeg. She approved one retry of the live call and then capturing all 20 only if it worked.
+- Done: new `ios/AnalysisKit` package (tests first: 3a1a9e6, impl a7e3477), function 2551692, replay b60e77f, app wiring 56a2b97 63c0cd2 2ed70c1 9e8d48b, scorer and scripts b21373d. 81 Swift and 21 node tests pass; app builds.
+- NOT done: the live call returned HTTP 503 twice (record in testdata/images/results), so 0 of 20 replay files exist and check B reports NO REPLAY FILE for all. Done-when is unmet.
+- Corrected by me, not Claire: one wrong expected value I wrote in a test (6 x 354.88 = 2129.28, not 1064.64). Claire has not yet reviewed any of this.
