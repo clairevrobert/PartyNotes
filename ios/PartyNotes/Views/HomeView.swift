@@ -58,7 +58,7 @@ struct HomeView: View {
                 Button("Log from a photo") { showPhoto = true }.accessibilityIdentifier("photoLogButton")
             }
             Section("Party") {
-                NavigationLink("Party circle") { PartyView(circle: model.circle) }
+                NavigationLink("Party circle") { PartyView(circle: model.circle).environmentObject(model) }
                     .accessibilityIdentifier("partyLink")
             }
             Section("Tonight") {
