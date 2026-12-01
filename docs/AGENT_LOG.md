@@ -13,3 +13,10 @@
 - Tests hold literals transcribed from expected_values.md (not parsed from the file at run time). Added `.build/` and `.swiftpm/` to the root `.gitignore`.
 - Not yet reviewed by Claire; nothing accepted or corrected so far.
 - Commits: 1c1d0a3 failing tests, 9e4d20f implementation, 739b5f5 script, plus a testdata/logs commit.
+
+## 2026-11-30 Phase 2 single-user app (Claude Code, Sonnet 5.5)
+- Asked: Phase 2 on `phase-2-single-user-app`: onboarding, logging, level and time-to-zero display, recompute on open and on a timer, 6-hour rule in a testable type. Stopped first on four ambiguities (photo logging, ended-night display, activity time, check E values).
+- Claire decided: manual entry only; ended night keeps decaying; lastActivityAt = time of logging; approved check E rows E1 to E7 as drafted. She also approved writing to docs/ and testdata/ for those (outside the named folders).
+- Done: new `Packages/NightKit` (NightTracker with injected Clock, ProfileInput) with failing tests first (4b9f36d, a2239cd), then implementation (1f4f76b, 02b2996). SwiftUI onboarding/log/home on top, Firestore store for users/{uid}/private/profile and nights. 10/10 NightKit tests pass; simulator UI test passes against the emulators.
+- Not yet reviewed by Claire; nothing corrected or rejected so far.
+- Commits: d9d3c9a, 4b9f36d, 1f4f76b, a2239cd, 02b2996, 313e080, c05fd74, 72d86bb, 11b806d, a51b74e, 77a5b89.

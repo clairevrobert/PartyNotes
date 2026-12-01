@@ -17,5 +17,4 @@ Test Suite 'All tests' passed at 2026-11-30 20:43:28.705.
 ```
 
 Before implementing (commit 4b9f36d, stub): 8 tests, 20 assertion failures; E1 passed by coincidence
-(the stub never ends a night). Weight-validation stub (commit before 1f4f76b's successor): 2 tests,
-6 failures; the reject test passed by coincidence.
+(the stub never ends a night). Weight-validation stub (commit a2239cd): 2 tests, 6 failures; the reject test passed by coincidence.
