@@ -9,6 +9,7 @@ struct PhotoLogView: View {
     @Environment(\.dismiss) private var dismiss
     @StateObject private var model: PhotoLogModel
     @State private var pickerItem: PhotosPickerItem?
+    @State private var showCamera = false
     @State private var hoursAgo = 0.0
     @State private var askStartNight = false
     var onManualEntry: () -> Void = {}
@@ -59,8 +60,19 @@ struct PhotoLogView: View {
             VStack(spacing: 16) {
                 PhotosPicker(selection: $pickerItem, matching: .images) { Label("Choose a photo", systemImage: "photo") }
                     .accessibilityIdentifier("choosePhoto")
+                if UIImagePickerController.isSourceTypeAvailable(.camera) {
+                    Button { showCamera = true } label: { Label("Take a photo", systemImage: "camera") }
+                        .accessibilityIdentifier("takePhoto")
+                }
                 Text("The photo is shrunk and stripped of location data on this phone before it is sent.")
                     .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(.horizontal)
+            }
+            .fullScreenCover(isPresented: $showCamera) {
+                CameraPicker { image in
+                    showCamera = false
+                    guard let raw = image?.jpegData(compressionQuality: 0.9) else { return }
+                    Task { await analyzeLive(data: raw) }
+                }.ignoresSafeArea()
             }
             .onChange(of: pickerItem) { _, item in
                 guard let item else { return }
@@ -70,7 +82,12 @@ struct PhotoLogView: View {
     }
 
     private func analyzeLive(_ item: PhotosPickerItem) async {
-        guard let raw = try? await item.loadTransferable(type: Data.self), let jpeg = try? ImagePrep.prepare(raw) else {
+        await analyzeLive(data: try? await item.loadTransferable(type: Data.self))
+    }
+
+    /// Library and camera photos both go through ImagePrep (1024 px, orientation fixed, no EXIF/GPS).
+    private func analyzeLive(data raw: Data?) async {
+        guard let raw, let jpeg = try? ImagePrep.prepare(raw) else {
             await model.analyze(AnalysisRequest(jpeg: Data()))   // fails through the same retry/manual path
             return
         }
@@ -191,5 +208,29 @@ struct PhotoLogView: View {
     private func commit() async {
         guard let d = model.finalDraft else { return }       // nothing logged until answered
         if await app.logDraft(d, hoursAgo: hoursAgo) { dismiss() }
+    }
+}
+
+/// Minimal camera sheet. The system asks for camera permission using the Info.plist text.
+struct CameraPicker: UIViewControllerRepresentable {
+    let onFinish: (UIImage?) -> Void
+
+    func makeUIViewController(context: Context) -> UIImagePickerController {
+        let p = UIImagePickerController()
+        p.sourceType = .camera
+        p.delegate = context.coordinator
+        return p
+    }
+    func updateUIViewController(_ vc: UIImagePickerController, context: Context) {}
+    func makeCoordinator() -> Coordinator { Coordinator(onFinish) }
+
+    final class Coordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
+        let onFinish: (UIImage?) -> Void
+        init(_ f: @escaping (UIImage?) -> Void) { onFinish = f }
+        func imagePickerController(_ picker: UIImagePickerController,
+                                   didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
+            onFinish(info[.originalImage] as? UIImage)
+        }
+        func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { onFinish(nil) }
     }
 }
