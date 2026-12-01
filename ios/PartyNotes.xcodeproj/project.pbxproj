@@ -12,6 +12,8 @@
 		066F7A2B30BCE618007894EA /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = 066F7A2A30BCE618007894EA /* FirebaseFirestore */; };
 		066F7A2D30BCE618007894EA /* FirebaseFunctions in Frameworks */ = {isa = PBXBuildFile; productRef = 066F7A2C30BCE618007894EA /* FirebaseFunctions */; };
 		066F7A2F30BCE618007894EA /* FirebaseStorage in Frameworks */ = {isa = PBXBuildFile; productRef = 066F7A2E30BCE618007894EA /* FirebaseStorage */; };
+		066F7A3430BCE700007894EA /* BACKit in Frameworks */ = {isa = PBXBuildFile; productRef = 066F7A3230BCE700007894EA /* BACKit */; };
+		066F7A3530BCE700007894EA /* NightKit in Frameworks */ = {isa = PBXBuildFile; productRef = 066F7A3330BCE700007894EA /* NightKit */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -65,6 +67,8 @@
 				066F7A2B30BCE618007894EA /* FirebaseFirestore in Frameworks */,
 				066F7A2F30BCE618007894EA /* FirebaseStorage in Frameworks */,
 				066F7A2D30BCE618007894EA /* FirebaseFunctions in Frameworks */,
+				066F7A3430BCE700007894EA /* BACKit in Frameworks */,
+				066F7A3530BCE700007894EA /* NightKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -130,6 +134,8 @@
 				066F7A2A30BCE618007894EA /* FirebaseFirestore */,
 				066F7A2C30BCE618007894EA /* FirebaseFunctions */,
 				066F7A2E30BCE618007894EA /* FirebaseStorage */,
+				066F7A3230BCE700007894EA /* BACKit */,
+				066F7A3330BCE700007894EA /* NightKit */,
 			);
 			productName = PartyNotes;
 			productReference = 066F79F930BCDEB0007894EA /* PartyNotes.app */;
@@ -215,6 +221,8 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				066F7A2530BCE618007894EA /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
+				066F7A3030BCE700007894EA /* XCLocalSwiftPackageReference "../Packages/BACKit" */,
+				066F7A3130BCE700007894EA /* XCLocalSwiftPackageReference "../Packages/NightKit" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 066F79FA30BCDEB0007894EA /* Products */;
@@ -600,6 +608,17 @@
 		};
 /* End XCConfigurationList section */
 
+/* Begin XCLocalSwiftPackageReference section */
+		066F7A3030BCE700007894EA /* XCLocalSwiftPackageReference "../Packages/BACKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../Packages/BACKit;
+		};
+		066F7A3130BCE700007894EA /* XCLocalSwiftPackageReference "../Packages/NightKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../Packages/NightKit;
+		};
+/* End XCLocalSwiftPackageReference section */
+
 /* Begin XCRemoteSwiftPackageReference section */
 		066F7A2530BCE618007894EA /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */ = {
 			isa = XCRemoteSwiftPackageReference;
@@ -636,6 +655,14 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 066F7A2530BCE618007894EA /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
 			productName = FirebaseStorage;
+		};
+		066F7A3230BCE700007894EA /* BACKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = BACKit;
+		};
+		066F7A3330BCE700007894EA /* NightKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = NightKit;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
