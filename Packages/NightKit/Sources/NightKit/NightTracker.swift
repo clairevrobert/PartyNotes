@@ -94,6 +94,23 @@ public final class NightTracker {
         night = n
     }
 
+    /// End the Night button: endedAt = now, endReason button. The level keeps decaying.
+    public func endNight() throws {
+        evaluateInactivity()
+        guard var n = night, !isEnded else { throw NightError.noActiveNight }
+        n.endedAt = clock.now
+        n.endReason = .button
+        night = n
+    }
+
+    /// Activity that is not a drink, such as a check-in. Restarts the 6-hour clock.
+    public func recordActivity() throws {
+        evaluateInactivity()
+        guard var n = night, !isEnded else { throw NightError.noActiveNight }
+        n.lastActivityAt = clock.now
+        night = n
+    }
+
     /// Current estimate from BACKit. An ended night keeps decaying until 0.
     public func estimate() throws -> BACEstimate {
         try BACKit.estimate(weightLbs: weightLbs, sex: sex, drinks: drinks, now: clock.now)

@@ -9,12 +9,20 @@ protocol PartyStore {
     func loadProfile() async throws -> Profile?
     func saveProfile(_ profile: Profile) async throws
     /// Most recent night (by startedAt) with its drinks, or nil.
-    func loadLatestNight() async throws -> (id: String, night: Night, drinks: [LoggedDrink])?
-    func saveNight(id: String, night: Night, snapshot: (bac: Double, asOf: Date)) async throws
-    func saveDrink(nightId: String, drink: LoggedDrink) async throws
+    func loadLatestNight() async throws -> LoadedNight?
+    /// One atomic batch: the owner's copy plus every circle mirror (NightKit builds the list).
+    func commit(_ writes: [FirestoreWrite]) async throws
 }
 
-/// Firestore implementation. Single-user fallback tier: owner's own copy only, no mirrors.
+struct LoadedNight {
+    var id: String
+    var night: Night
+    var drinks: [LoggedDrink]
+    var circleIds: [String]
+    var checkedInAt: Date?
+}
+
+/// Firestore implementation. The owner's copy; mirrors travel in the same batch (BatchWriter).
 struct FirestorePartyStore: PartyStore {
     let uid: String
     private var db: Firestore { Firestore.firestore() }
@@ -38,7 +46,7 @@ struct FirestorePartyStore: PartyStore {
         ])
     }
 
-    func loadLatestNight() async throws -> (id: String, night: Night, drinks: [LoggedDrink])? {
+    func loadLatestNight() async throws -> LoadedNight? {
         let q = try await nights.order(by: "startedAt", descending: true).limit(to: 1).getDocuments()
         guard let doc = q.documents.first, let d = Optional(doc.data()),
               let started = (d["startedAt"] as? Timestamp)?.dateValue(),
@@ -59,32 +67,12 @@ struct FirestorePartyStore: PartyStore {
                                gramsBasis: (v["gramsBasis"] as? String).flatMap(GramsBasis.init(rawValue:)) ?? .user,
                                flag: (v["flag"] as? String).flatMap(DrinkFlag.init(rawValue:)) ?? .none)
         }
-        return (doc.documentID, night, drinks)
+        return LoadedNight(id: doc.documentID, night: night, drinks: drinks,
+                           circleIds: d["circleIds"] as? [String] ?? [],
+                           checkedInAt: (d["checkedInAt"] as? Timestamp)?.dateValue())
     }
 
-    func saveNight(id: String, night: Night, snapshot: (bac: Double, asOf: Date)) async throws {
-        try await nights.document(id).setData([
-            "startedAt": Timestamp(date: night.startedAt),
-            "lastActivityAt": Timestamp(date: night.lastActivityAt),
-            "endedAt": night.endedAt.map { Timestamp(date: $0) } ?? NSNull(),
-            "endReason": night.endReason?.rawValue ?? NSNull(),
-            "checkedInAt": NSNull(),
-            "circleIds": [String](),
-            "snapshot": ["bac": snapshot.bac, "asOf": Timestamp(date: snapshot.asOf)],
-        ])
-    }
-
-    func saveDrink(nightId: String, drink: LoggedDrink) async throws {
-        try await nights.document(nightId).collection("drinks").document(drink.id).setData([
-            "time": Timestamp(date: drink.time),
-            "name": drink.name,
-            "drinkType": drink.drinkType,
-            "sizeMl": drink.sizeMl ?? NSNull(),
-            "abvPercent": drink.abvPercent ?? NSNull(),
-            "grams": drink.grams,
-            "gramsBasis": drink.gramsBasis.rawValue,
-            "flag": drink.flag.rawValue,
-            "photoPath": NSNull(),
-        ])
+    func commit(_ writes: [FirestoreWrite]) async throws {
+        try await BatchWriter.commit(writes)
     }
 }

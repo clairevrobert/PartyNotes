@@ -1,0 +1,13 @@
+{
+  "status": "identified",
+  "drinkType": "spirit",
+  "brand": "Captain Morgan",
+  "productName": "Captain Morgan",
+  "sizeMl": 750,
+  "abvPercent": 35,
+  "containerType": "bottle",
+  "packCount": null,
+  "confidence": "high",
+  "sources": [],
+  "notes": "DEMO ANSWER from labels.csv, not model output"
+}

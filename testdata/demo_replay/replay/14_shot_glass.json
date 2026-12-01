@@ -1,0 +1,13 @@
+{
+  "status": "identified",
+  "drinkType": "spirit",
+  "brand": null,
+  "productName": null,
+  "sizeMl": 44,
+  "abvPercent": 40,
+  "containerType": "draft_or_glass",
+  "packCount": null,
+  "confidence": "high",
+  "sources": [],
+  "notes": "DEMO ANSWER from labels.csv, not model output"
+}

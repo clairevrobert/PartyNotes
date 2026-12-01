@@ -20,3 +20,9 @@
 - One wrong expected value of mine in a test (6 x 354.88 = 2129.28; I wrote 1064.64). Found when the implementation "failed" it; fixed the expectation by hand arithmetic, disclosed in the commit message.
 - Emulator check: first start failed because Claire's own emulator held port 9099. I did not touch it; ran the Functions emulator alone with an unsigned test token instead. Also a `cat >` with no heredoc hung one shell command; stopped it.
 - Commit: a7e3477 (others in the Phase 3 entry of AGENT_LOG).
+
+## 2026-12-01 Phase 4 problems that took more than one attempt
+- Party UI test would not run, five attempts. Attempts 1 to 3: "Simulator device failed to launch ...xctrunner". I first read this as the same runner launch failure as Phase 2 and retried on another simulator (iPhone 17); it failed again. Cause of those: the test ran on a cloned simulator that takes about 3 minutes to boot on this Intel Mac, and the runner launched before SpringBoard was ready. Fix: `-parallel-testing-enabled NO` and boot the simulator first.
+- Attempt 4 showed the real bug that the launch failures had hidden: the app crashed (SIGILL) opening the party screen. The crash reports in ~/Library/Logs/DiagnosticReports showed a missing EnvironmentObject. Root cause: PartyView is a NavigationLink destination and did not inherit the AppModel. Fix: pass `.environmentObject(model)`. Commit 865f012. Claire first noticed it as an "app quit unexpectedly" dialog.
+- Attempt 4 also failed on two mistakes in my new test: the party code label is "Party code, XXXXXXXX" (20 characters, not 8) and "End the night" matched two buttons. Fixed the test (no expected values from Claire were involved). Attempt 5 passed. Commit 085e2f9.
+- Also: a first check C idea used a config inside scripts/ that referenced the rules by a path outside the project dir; Firebase refused. Fixed by copying the rules into a temp project dir in the script.

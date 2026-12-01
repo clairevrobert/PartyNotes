@@ -1,0 +1,13 @@
+{
+  "status": "identified",
+  "drinkType": "wine",
+  "brand": null,
+  "productName": null,
+  "sizeMl": 148,
+  "abvPercent": 12,
+  "containerType": "draft_or_glass",
+  "packCount": null,
+  "confidence": "high",
+  "sources": [],
+  "notes": "DEMO ANSWER from labels.csv, not model output"
+}

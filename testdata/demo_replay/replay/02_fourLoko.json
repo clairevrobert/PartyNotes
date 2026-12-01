@@ -1,0 +1,13 @@
+{
+  "status": "identified",
+  "drinkType": "ready_to_drink",
+  "brand": "Four Loko",
+  "productName": "Four Loko",
+  "sizeMl": 500,
+  "abvPercent": 12,
+  "containerType": "carton",
+  "packCount": null,
+  "confidence": "high",
+  "sources": [],
+  "notes": "DEMO ANSWER from labels.csv, not model output"
+}
