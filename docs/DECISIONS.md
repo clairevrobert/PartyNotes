@@ -34,3 +34,10 @@
 - Options: keep CONTRACTS' 31 characters (no 0/O, 1/I/L); uppercase input only; bring back L and I (map 1 to I); bring back L and 1, leave I out. Chose the last: alphabet is `123456789ABCDEFGHJKLMNPQRSTUVWXYZ` (33 characters; no 0, O, I). Typed codes are trimmed and uppercased before joining.
 - Reason: once everything is uppercase, L is not confusable with 1 or I. I stays out because it looks like 1.
 - Pending Claire: CONTRACTS section 3 still lists the old alphabet. She edits the contract; the tests and expected_values.md already use the new one.
+
+## 2026-12-01 Phase 4 circle decisions (Claire)
+- Rules for Phase 4: open-rules emulator, temporary rules, or wait. Chose temporary `firebase/phase4.rules`, used only by Phase 4 scripts; firestore.rules stays deny-all until Phase 5.
+- Check C runs the real Swift mirror code against the emulator (chosen) vs a Node script that re-implements the data model. Reason: it tests the code the app uses.
+- Empty circle (no nights yet): stays open as a lobby until the 3-day cap (chosen) vs requiring a night to create a circle.
+- Members see the level label and time to zero, never a BAC number. Unsure drinks count as one standard drink and show an "Unsure" badge. Water is shown but not counted as a drink.
+- Full Start Night sheet ("I started earlier", party picker), "Share tonight", attach on join. Creator's member doc is written in the same batch as the circle.

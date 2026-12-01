@@ -36,3 +36,10 @@
 - Done: new `ios/AnalysisKit` package (tests first: 3a1a9e6, impl a7e3477), function 2551692, replay b60e77f, app wiring 56a2b97 63c0cd2 2ed70c1 9e8d48b, scorer and scripts b21373d. 81 Swift and 21 node tests pass; app builds.
 - NOT done: the live call returned HTTP 503 twice (record in testdata/images/results), so 0 of 20 replay files exist and check B reports NO REPLAY FILE for all. Done-when is unmet.
 - Corrected by me, not Claire: one wrong expected value I wrote in a test (6 x 354.88 = 2129.28, not 1064.64). Claire has not yet reviewed any of this.
+
+## 2026-12-01 Phase 4 one circle (Claude Code, Sonnet 5.5)
+- Asked: create a party, join by code, creator removes, members see drinks and level labels, End the Night, 6-hour auto-end, home-safe check-in, check C. Phase 3 was merged on main except two commits, so I branched from origin/main and cherry-picked them (45ab93a, dab8bb6). Stopped first on 12 ambiguities; Claire answered all of them.
+- Claire decided or corrected: party code alphabet (L and 1 allowed, I out, input uppercased), a circle with no nights stays open as a 3-day lobby, unsure drinks count as one standard drink with an "Unsure" badge, water is shown but not counted. She also edited CONTRACTS section 3 herself.
+- Done: circle rules, mirror batches, viewer display in NightKit (tests first: de979c5, 26b8810, impl 491fab9); End the Night and check-in activity (a71c4e8, 221b4cf); temporary rules and check C (ed3b266, 171350c); app plumbing and screens (51b240c, 8dade86, 13159dc, f1c32ce); crash fix and UI test (865f012, 085e2f9).
+- Passing: 63 NightKit tests (1 skipped without the emulator), 16 BACKit tests, check C, and the single-device party UI test. NOT run by me: the two-simulator demo (Alice's drink on Bob's phone) and the Phase 2 and 3 UI tests against Claire's emulator.
+- Mistakes I made and fixed: a wrong expected value in my own End the Night test (14 g is 0 by 2 h; corrected by hand to 0.0102 at 1 h before commit), and a crash in my party screen.
