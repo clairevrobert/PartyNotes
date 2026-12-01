@@ -1,7 +1,8 @@
 # Expected values for Phase 4 (one circle) tests, including check C
 
-DRAFT, worked by hand on Dec 1, 2026 from CONTRACTS.md sections 3 and 4 and BACKit's
-label table. **Pending Claire's approval** (same process as check E). These values do not
+Worked by hand on Dec 1, 2026 from CONTRACTS.md sections 3 and 4 and BACKit's
+label table. Approved by Claire on Dec 1, 2026 (water shown but not counted; unsure
+drinks count as one standard drink). These values do not
 come from the code under test. Tests must read their numbers from this file. Never change
 a value to make a test pass.
 
@@ -19,7 +20,7 @@ Alcohol grams = size mL x ABV/100 x 0.789.
 | Bob | water 500 mL, 0% | 0 | 0.0 |
 | Carol | member with no night | no drinks | 0.0 |
 
-**Group total: 42.0 g and 3 drinks.** Decision drafted here, needs Claire's OK: the water
+**Group total: 42.0 g and 3 drinks.** Decision (Claire, Dec 1): the water
 entry is shown in the member's list but is not counted as a drink (count = drinks with
 grams above 0). Alice's own total is 28.0 g and 2 drinks. Bob's is 14.0 g and 1 drink.
 
